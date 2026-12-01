@@ -1,7 +1,9 @@
 /* ── LIVRIAL — Planning atelier (bêta) : affichage mural ──────────────────────
    Pages /atelier (tous les ateliers), /atelier/alu et /atelier/pvc : un écran
    par atelier, chacun ouvert directement sur le sien. Écran 1920 × 1080,
-   lecture seule, rafraîchi chaque minute.
+   lecture seule, rafraîchi chaque minute. Trois semaines détaillées, à partir de
+   la semaine en cours ou d'un jour choisi au calendrier ; la suite est résumée
+   dans une colonne étroite, semaine par semaine.
    Ce que l'atelier a devant lui : les affaires en fabrication, planifiées, en
    appro et en attente, rangées par semaine de SORTIE prévue (la semaine de
    fabrication n'est pas transmise par le suivi d'affaires). Lecture par client
@@ -14,10 +16,17 @@
   const RAFRAICHISSEMENT_MS = 60000;
   const JOURS_COURTS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
   const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-  // Colonnes : cette semaine, les deux suivantes, puis tout le reste
+  // Semaines détaillées ; la suite est résumée dans une colonne étroite
   const NB_SEMAINES = 3;
-  // Colonnes d'étiquettes dans une semaine : une tant que tout tient, puis deux, puis trois
-  const COLS_MIN = 1, COLS_MAX = 3;
+  // Navigation au calendrier, en semaines autour de la semaine en cours
+  const RECUL_MAX = 26, AVANCE_MAX = 52;
+  // Largeur d'une semaine : proportionnelle au nombre de colonnes d'étiquettes dont
+  // elle a besoin. Hauteurs en pixels, identiques à sorties.css.
+  const HAUT_ZONE = 898, HAUT_TITRE_BLOC = 39, HAUT_CLIENT = 29, HAUT_CARTE = 57, MARGE = 1.12;
+  // Colonnes d'étiquettes dans une semaine : une tant que tout tient, puis davantage
+  // tant que les étiquettes gardent cette largeur minimale
+  const LARGEUR_MIN_CARTE = 172;
+  const NB_SEMAINES_RESUME = 9;   // lignes du résumé « Ensuite »
   // Défilement lent d'une semaine qui déborde même sur trois colonnes
   const DEFILE_PAS_MS = 50, DEFILE_PX_PAR_S = 14, DEFILE_PAUSE_MS = 5000;
 
@@ -28,6 +37,7 @@
   // Atelier affiché, lu dans l'adresse : '' = tous, sinon 'ALU' ou 'PVC'
   const ADRESSES = { '': '/atelier', ALU: '/atelier/alu', PVC: '/atelier/pvc' };
   let gamme = (/\/atelier\/(alu|pvc)\/?$/i.exec(window.location.pathname) || ['', ''])[1].toUpperCase();
+  let decalage = 0;     // première semaine affichée, en semaines par rapport à la semaine en cours
   let donnees = null;   // dernière réponse correcte de l'API
   let majOk = null;     // heure de la dernière mise à jour réussie
   const defilement = new Map();   // colonne → { pos, pause }
@@ -53,24 +63,27 @@
   }
   const jourCourt = d => JOURS_COURTS[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS_COURTS[d.getMonth()];
 
-  // Les colonnes affichées : { cle, titre, sous, debut, fin } (bornes AAAA-MM-JJ incluses)
-  function colonnes(aujourdhui) {
+  // Les semaines détaillées : { cle, rang, lundi, titre, sous, debut, fin } (bornes AAAA-MM-JJ incluses)
+  function semaines(aujourdhui) {
     const l0 = lundi(depuisIso(aujourdhui));
-    const cols = [];
-    for (let i = 0; i < NB_SEMAINES; i++) {
-      const debut = new Date(l0); debut.setDate(l0.getDate() + 7 * i);
+    return Array.from({ length: NB_SEMAINES }, (_, i) => {
+      const rang = decalage + i;
+      const debut = new Date(l0); debut.setDate(l0.getDate() + 7 * rang);
       const fin = new Date(debut); fin.setDate(debut.getDate() + 6);
       const ven = new Date(debut); ven.setDate(debut.getDate() + 4);
-      cols.push({
-        cle: 's' + i, courante: i === 0,
-        tag: i === 0 ? 'CETTE SEMAINE' : 'S+' + i,
+      return {
+        cle: 's' + rang, rang, lundi: debut,
+        tag: rang === 0 ? 'CETTE SEMAINE' : (rang > 0 ? 'S+' + rang : 'S' + rang),
         titre: 'Semaine ' + numeroSemaine(debut),
         sous: 'du ' + debut.getDate() + ' ' + MOIS_COURTS[debut.getMonth()] + ' au ' + ven.getDate() + ' ' + MOIS_COURTS[ven.getMonth()],
         // La semaine en cours reprend aussi ce qui aurait dû sortir avant (retard)
-        debut: i === 0 ? '0000-00-00' : iso(debut), fin: iso(fin),
-      });
-    }
-    return cols.concat([{ cle: 'tard', tag: 'ENSUITE', titre: 'Plus tard', sous: 'et affaires sans date', debut: cols[cols.length - 1].fin + '~', fin: '9999-99-99', sansDate: true }]);
+        debut: rang === 0 ? '0000-00-00' : iso(debut), fin: iso(fin),
+      };
+    });
+  }
+  // Écart en semaines entre la semaine en cours et celle d'une date
+  function ecartSemaines(aujourdhui, cible) {
+    return Math.round((lundi(cible) - lundi(depuisIso(aujourdhui))) / (7 * 86400000));
   }
 
   // ── Mise à l'échelle : la scène 1920 × 1080 remplit l'écran ───────────────
@@ -125,7 +138,8 @@
     if (a.retard) cl.push('retard');
     const qte = FAMILLES.filter(([c]) => a[c]).map(([c, lib]) => a[c] + ' ' + lib).join(' · ') || 'Contenu non détaillé';
     return '<div class="' + cl.join(' ') + '">'
-      + '<span class="mu-c1">' + (a.gamme ? '<span class="gamme">' + a.gamme + '</span>' : '')
+      // Sur l'écran d'un atelier, la pastille ALU / PVC serait redondante avec le titre
+      + '<span class="mu-c1">' + (a.gamme && (!gamme || a.gamme !== gamme) ? '<span class="gamme">' + a.gamme + '</span>' : '')
       + '<span class="chantier">' + esc(a.chantier || a.numero || 'Sans référence') + '</span></span>'
       + '<span class="mu-c2">' + esc(qte) + '</span>'
       + '<span class="mu-c3"><span class="statuts sortie">' + (a.date ? 'Sortie ' + jourCourt(depuisIso(a.date)) : 'Sans date de sortie') + '</span>'
@@ -143,23 +157,64 @@
       + (g.affaires.length > 1 ? '<b>' + g.affaires.length + '</b>' : '') + '</div>' + g.affaires.map(carte).join('') + '</div>').join('');
   }
 
+  // Résumé de ce qui vient après les semaines détaillées : une ligne par semaine
+  // (un clic l'affiche en détail), puis les affaires sans date.
+  function resume(affaires, apres, aujourdhui) {
+    const suite = affaires.filter(a => !a.date || a.date > apres);
+    const parSemaine = new Map();
+    for (const a of suite.filter(x => x.date)) {
+      const r = ecartSemaines(aujourdhui, depuisIso(a.date));
+      parSemaine.set(r, (parSemaine.get(r) || 0) + 1);
+    }
+    const rangs = [...parSemaine.keys()].sort((x, y) => x - y);
+    const l0 = lundi(depuisIso(aujourdhui));
+    const ligne = r => { const d = new Date(l0); d.setDate(l0.getDate() + 7 * r);
+      return '<button type="button" class="at-ligne" data-rang="' + r + '"><span>S' + numeroSemaine(d) + '</span><small>' + d.getDate() + ' ' + MOIS_COURTS[d.getMonth()] + '</small><b>' + parSemaine.get(r) + '</b></button>'; };
+    const cachees = rangs.slice(NB_SEMAINES_RESUME);
+    const sansDate = suite.filter(a => !a.date).length;
+    const nb = s => suite.filter(a => a.statut === s).length;
+    return '<section class="mu-jour at-resume"><div class="mu-jour-haut"><span class="tag">ENSUITE</span><span class="nb">' + suite.length + '</span></div>'
+      + '<div class="mu-totaux">' + (suite.length > 1 ? 'affaires' : 'affaire') + ' après ces semaines</div>'
+      + '<div class="at-statuts">' + BLOCS.map(([s, titre, type]) => nb(s) ? '<span class="t-' + type + '"><b>' + nb(s) + '</b>' + titre.toLowerCase() + '</span>' : '').join('') + '</div>'
+      + '<div class="at-lignes">' + rangs.slice(0, NB_SEMAINES_RESUME).map(ligne).join('')
+      + (cachees.length ? '<span class="at-ligne fixe"><span>Au-delà</span><b>' + cachees.reduce((n, r) => n + parSemaine.get(r), 0) + '</b></span>' : '')
+      + (sansDate ? '<span class="at-ligne fixe"><span>Sans date</span><b>' + sansDate + '</b></span>' : '')
+      + '</div><span class="at-aide">Cliquez sur une semaine pour l’afficher</span></section>';
+  }
+
   function afficher() {
     document.querySelectorAll('.at-filtre button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.gamme === gamme)));
     $('titre').textContent = 'PLANNING ATELIER' + (gamme ? ' ' + gamme : '');
     document.title = 'LIVRIAL — Planning atelier' + (gamme ? ' ' + gamme : '') + ' (bêta)';
+    $('btn-prec').disabled = decalage <= -RECUL_MAX;
+    $('btn-suiv').disabled = decalage >= AVANCE_MAX;
+    $('btn-retour-sem').hidden = decalage === 0;
     const zone = $('jours');
     if (!donnees) { zone.innerHTML = ''; return; }
 
     // Filtre d'atelier : une affaire mixte ou sans gamme reste visible des deux côtés
     const affaires = donnees.affaires.filter(a => !gamme || a.gamme === gamme || a.gamme === 'MIXTE' || !a.gamme);
-    const cols = colonnes(donnees.aujourdhui);
-    zone.style.gridTemplateColumns = 'repeat(' + cols.length + ', minmax(0, 1fr))';
+    const cols = semaines(donnees.aujourdhui);
+    // Le bouton du calendrier rappelle la première semaine affichée
+    $('btn-sem').firstChild.textContent = decalage === 0 ? 'Cette semaine' : 'Semaine ' + numeroSemaine(cols[0].lundi);
+    $('choix-date').value = iso(cols[0].lundi);
 
-    zone.innerHTML = cols.map(c => {
-      const dans = trier(affaires.filter(a => a.date ? (a.date >= c.debut && a.date <= c.fin) : !!c.sansDate));
+    const contenus = cols.map(c => trier(affaires.filter(a => a.date && a.date >= c.debut && a.date <= c.fin)));
+    // Une semaine chargée prend plus de largeur qu'une semaine légère
+    const poids = contenus.map(l => {
+      const blocs = new Set(l.map(a => a.statut)).size;
+      const clients = new Set(l.map(a => a.statut + '|' + a.client)).size;
+      const hauteur = blocs * HAUT_TITRE_BLOC + clients * HAUT_CLIENT + l.length * HAUT_CARTE;
+      return Math.max(1, Math.ceil(hauteur * MARGE / HAUT_ZONE));
+    });
+    // 290 px au moins : en dessous, le titre de la semaine ne tient plus
+    zone.style.gridTemplateColumns = poids.map(p => 'minmax(290px, ' + p + 'fr)').join(' ') + ' 250px';
+
+    zone.innerHTML = cols.map((c, i) => {
+      const dans = contenus[i];
       const t = FAMILLES.map(([f]) => dans.reduce((n, a) => n + (a[f] || 0), 0));
       const blocs = BLOCS.map(([statut, titre, type]) => [titre, type, dans.filter(a => a.statut === statut)]).filter(b => b[2].length);
-      return '<section class="mu-jour' + (c.courante ? ' aujourdhui' : '') + '">'
+      return '<section class="mu-jour' + (c.rang === 0 ? ' aujourdhui' : '') + '">'
         + '<div class="mu-jour-haut"><span class="tag">' + c.tag + '</span><h2>' + c.titre + '</h2>'
         + '<span class="nb">' + dans.length + '</span><span class="lib">' + (dans.length > 1 ? 'affaires' : 'affaire') + '</span></div>'
         + '<div class="mu-totaux">' + c.sous + ' · ' + t[0] + ' ALU · ' + t[1] + ' PVC · ' + t[2] + ' autres · ' + t[3] + ' VR</div>'
@@ -168,7 +223,7 @@
             + '<div class="mu-groupes">' + groupes(b[2]) + '</div></div>').join('')
           : '<div class="mu-bloc"><span class="mu-vide">Aucune affaire</span></div>')
         + '</div></div></section>';
-    }).join('');
+    }).join('') + resume(affaires, cols[cols.length - 1].fin, donnees.aujourdhui);
     ajusterColonnes();
 
     const nb = s => affaires.filter(a => a.statut === s).length;
@@ -177,14 +232,16 @@
       + k(nb('APPRO'), 'en appro', 'k-appro') + k(affaires.filter(a => a.retard).length, 'en retard', 'rouge');
   }
 
-  // Après le rendu : chaque semaine passe sur deux puis trois colonnes tant qu'elle
-  // déborde. Si elle déborde encore, elle défile lentement.
+  // Après le rendu : chaque semaine gagne des colonnes d'étiquettes tant qu'elle
+  // déborde et que les étiquettes restent assez larges. Si elle déborde encore,
+  // elle défile lentement.
   function ajusterColonnes() {
-    document.querySelectorAll('.mu-jour').forEach(jour => {
+    document.querySelectorAll('.mu-jour:not(.at-resume)').forEach(jour => {
       const zone = jour.querySelector('.mu-cols');
-      let cols = COLS_MIN;
+      const max = Math.max(1, Math.floor(zone.clientWidth / LARGEUR_MIN_CARTE));
+      let cols = 1;
       jour.style.setProperty('--cols', cols);
-      while (cols < COLS_MAX && zone.scrollHeight > zone.clientHeight + 1) jour.style.setProperty('--cols', ++cols);
+      while (cols < max && zone.scrollHeight > zone.clientHeight + 1) jour.style.setProperty('--cols', ++cols);
       const deborde = zone.scrollHeight > zone.clientHeight + 1;
       zone.classList.toggle('defile', deborde);
       jour.classList.toggle('defile', deborde);
@@ -210,6 +267,13 @@
     });
   }
 
+  // Change la première semaine affichée
+  function allerA(rang) {
+    decalage = Math.max(-RECUL_MAX, Math.min(AVANCE_MAX, rang));
+    defilement.clear();
+    afficher();
+  }
+
   async function demarrer() {
     ajusterEchelle();
     window.addEventListener('resize', ajusterEchelle);
@@ -227,6 +291,25 @@
       defilement.clear();
       afficher();
     });
+    // Navigation : flèches semaine par semaine, calendrier, lignes du résumé
+    $('btn-prec').addEventListener('click', () => allerA(decalage - 1));
+    $('btn-suiv').addEventListener('click', () => allerA(decalage + 1));
+    $('btn-retour-sem').addEventListener('click', () => allerA(0));
+    const choix = $('choix-date');
+    $('btn-sem').addEventListener('click', () => {
+      if (choix.showPicker) { try { choix.showPicker(); return; } catch (e) { /* calendrier indisponible */ } }
+      choix.focus();
+    });
+    // Le jour choisi au calendrier : sa semaine devient la première affichée
+    choix.addEventListener('change', () => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(choix.value) || !donnees) return;
+      allerA(ecartSemaines(donnees.aujourdhui, depuisIso(choix.value)));
+    });
+    $('jours').addEventListener('click', e => {
+      const l = e.target.closest('.at-ligne[data-rang]');
+      if (l) allerA(Number(l.dataset.rang));
+    });
+
     $('btn-plein').addEventListener('click', () => {
       if (document.fullscreenElement) document.exitFullscreen();
       else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();

@@ -306,3 +306,20 @@ body.mural { overflow: hidden; height: 100vh; min-height: 0; display: block; }
 .mu-carte.at.retard { border-left-color: var(--rouge); background: var(--rouge-fond); }
 .mu-c1 .gamme { flex: none; height: 14px; line-height: 14px; font-size: 10px; font-weight: 800; border: 1px solid #8fa3a3; color: var(--texte-2); border-radius: 3px; padding: 0 3px; }
 .mu-c3 .sortie { color: var(--texte-2); }
+
+/* Résumé « Ensuite » du planning atelier : colonne étroite, une ligne par semaine */
+.at-resume { gap: 8px; }
+.at-resume .mu-jour-haut .nb { margin-left: auto; font-size: 30px; }
+.at-statuts { display: flex; flex-direction: column; gap: 3px; padding: 6px 4px; border-top: 1px solid #243333; border-bottom: 1px solid #243333; }
+.at-statuts span { display: flex; align-items: baseline; gap: 8px; font-size: 14px; color: var(--texte-2); }
+.at-statuts b { min-width: 30px; text-align: right; font-size: 18px; font-weight: 800; }
+.at-statuts .t-fab b { color: var(--at-fab); } .at-statuts .t-planifie b { color: var(--at-planifie); }
+.at-statuts .t-appro b { color: var(--at-appro); } .at-statuts .t-attente b { color: var(--at-attente); }
+.at-lignes { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: hidden; }
+.at-ligne { height: 44px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--carte); border: 1px solid transparent; border-radius: 6px; color: var(--texte); font: inherit; font-size: 16px; font-weight: 800; text-align: left; }
+button.at-ligne { cursor: pointer; }
+button.at-ligne:hover, button.at-ligne:focus-visible { border-color: var(--turquoise); }
+.at-ligne small { font-size: 12px; font-weight: 600; color: var(--texte-3); }
+.at-ligne b { margin-left: auto; font-size: 18px; }
+.at-ligne.fixe { background: transparent; border-color: var(--trait-2); color: var(--texte-2); font-size: 14px; }
+.at-aide { font-size: 12px; color: var(--texte-3); padding: 0 4px; }
