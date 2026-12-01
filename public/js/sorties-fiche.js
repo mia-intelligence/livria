@@ -79,6 +79,8 @@
             ? '<span class="so-note">Fabrication non terminée : le mode de sortie se modifie dans le suivi d’affaires.</span>' : '')
         + '</div>'
         + (s.retard ? '<span class="so-alerte">En retard : la date de sortie est atteinte ou dépassée.</span>' : '')
+        + (s.paiement_attente ? '<span class="so-alerte paie">Paiement en attente : livraison bloquée.</span>'
+            + '<span class="so-note">Pour la débloquer, enregistrez le règlement dans le suivi d’affaires : l’affaire passera en « finie » et sa livraison sera créée automatiquement.</span>' : '')
         + '<div id="fiche-date">' + (s.source === 'arc'
             ? '<span class="so-note">Fabrication non terminée : la date de sortie se modifie dans le suivi d’affaires.</span>'
             : (s.realisee ? '<span class="so-note">Sortie réalisée : la date n’est plus modifiable.</span>' : ''))
