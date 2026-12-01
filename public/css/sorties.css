@@ -249,6 +249,11 @@ body.mural { overflow: hidden; height: 100vh; min-height: 0; display: block; }
 .mu-c3 .statuts { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--texte-2); }
 .mu-c3 .ok { color: var(--vert-texte); } .mu-c3 .cours { color: var(--turquoise-clair); } .mu-c3 .pt { color: var(--texte-off); }
 .mu-c3 .ret { margin-left: auto; flex: none; background: #c0392b; color: #fff; border-radius: 3px; padding: 0 3px; }
+/* Sortie de fabrication, règlement pas validé : livraison bloquée */
+.mu-c3 .paie { margin-left: auto; flex: none; background: #f5b657; color: #2a1b00; border-radius: 3px; padding: 0 3px; }
+.mu-c3 .paie + .ret { margin-left: 0; }
+.mu-carte.paiement { border-left-color: #f5b657; }
+.so-alerte.paie { color: #f5b657; font-weight: 700; }
 
 .mu-pied { height: 24px; flex: none; display: flex; align-items: center; gap: 20px; font-size: 13px; color: var(--texte-2); white-space: nowrap; overflow: hidden; }
 .mu-pied .rep { display: flex; align-items: center; gap: 6px; }

@@ -151,6 +151,7 @@
   function carte(s) {
     const cl = ['mu-carte', 'm-' + String(s.mode || '').toLowerCase()];
     if (s.realisee) cl.push('realisee'); else if (s.retard) cl.push('retard'); else if (s.prete_au_depart) cl.push('prete');
+    if (s.paiement_attente) cl.push('paiement');
     const qte = FAMILLES.filter(([c]) => s[c]).map(([c, lib]) => s[c] + ' ' + lib).join(' · ') || 'Contenu non détaillé';
     const cp = s.production === 'FINI' ? 'ok' : '';
     const cs = s.sortie === 'PRETE' ? 'ok' : (s.sortie === 'EN_LIVRAISON' ? 'cours' : '');
@@ -161,6 +162,7 @@
       + '<span class="mu-c2">' + esc(qte) + '</span>'
       + '<span class="mu-c3"><span class="statuts"><span class="' + cp + '">' + (PROD[s.production] || esc(s.production)) + '</span>'
       + ' <span class="pt">·</span> <span class="' + cs + '">' + (SORTIE[s.sortie] || esc(s.sortie)) + '</span></span>'
+      + (s.paiement_attente ? '<span class="paie">PAIEMENT</span>' : '')
       + (s.retard ? '<span class="ret">RETARD</span>' : '') + '</span></div>';
   }
 

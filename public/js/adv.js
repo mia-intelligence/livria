@@ -21,6 +21,7 @@ let pendingDeleteId = null;
 
 // « Affaires à planifier » (chargé à part : toutes dates, pas seulement aujourd'hui)
 let arcAPlanifier   = [];    // commandes ARC récentes sans stop
+let arcPaiement     = [];    // commandes sorties de fabrication, règlement en attente : livraison bloquée
 let stopsAPlanifier = [];    // stops sans place dans une tournée (ordre 99)
 let arcJours        = 60;    // fenêtre renvoyée par l'API (ARC_JOURS_A_PLANIFIER)
 let arcTout         = false; // « Voir aussi les plus anciennes »
@@ -218,6 +219,7 @@ async function loadAPlanifier() {
     if (!res.ok) throw new Error(await res.text());
     const d = await res.json();
     arcAPlanifier   = d.arc   || [];
+    arcPaiement     = d.paiement || [];
     stopsAPlanifier = d.stops || [];
     anomaliesRef    = d.anomalies || anomaliesRef;
     arcJours        = d.jours || arcJours;
@@ -232,7 +234,7 @@ function renderDashboard() {
   const today = allStops;
   const done = today.filter(s => s.statut === 'LIVRE').length;
   const pending = today.filter(s => !estClos(s)).length;
-  const unplanned = stopsAPlanifier.length + arcAPlanifier.length;
+  const unplanned = stopsAPlanifier.length + arcAPlanifier.length + arcPaiement.length;
   const pct = today.length ? Math.round((done / today.length) * 100) : 0;
 
   document.getElementById('kpi-total').textContent = today.length;
@@ -311,11 +313,13 @@ function renderAffaires() {
     .filter(([c]) => correspond(affairesSearch, c.societe, c.numero_document, c.reference, c.reference_complete, c.ville));
   const stopsF = stopsAPlanifier
     .filter(s => correspond(affairesSearch, s.societe, s.numero_affaire, s.reference_client, s.adresse));
+  const paiements = arcPaiement
+    .filter(c => correspond(affairesSearch, c.societe, c.numero_document, c.reference, c.reference_complete, c.ville));
   const cherche = normalise(affairesSearch).trim() !== '';
   const info = document.getElementById('aff-search-info');
-  if (info) info.textContent = cherche ? `${arcs.length + stopsF.length} résultat(s)` : '';
+  if (info) info.textContent = cherche ? `${arcs.length + stopsF.length + paiements.length} résultat(s)` : '';
 
-  if (!arcs.length && !stopsF.length) {
+  if (!arcs.length && !stopsF.length && !paiements.length) {
     el.innerHTML = `<p style="color:var(--ink-mute);font-size:13px;text-align:center;padding:32px 0">${
       cherche ? 'Aucune affaire signalée ne correspond' : 'Aucune anomalie : rien à signaler ✓'}</p>`;
     return;
@@ -331,6 +335,15 @@ function renderAffaires() {
       html += titre(libelleAnomalie(code), arcs.length)
         + '<div class="muted" style="font-size:12px;margin-bottom:6px">Fabrication terminée et solde encaissé d\'après le suivi d\'affaires, mais aucun stop dans Livrial.</div>'
         + arcs.map(([c, i]) => arcRowHTML(c, i, false)).join('')
+        + '<div style="height:18px"></div>';
+      continue;
+    }
+    if (code === 'PAIEMENT_ATTENTE') {
+      if (!paiements.length) continue;
+      html += titre(libelleAnomalie(code), paiements.length)
+        + '<div class="muted" style="font-size:12px;margin-bottom:6px">L\'affaire est sortie de fabrication, mais son règlement n\'est pas validé : aucune livraison ne peut être créée.<br>'
+        + 'Pour la débloquer, enregistrez le règlement dans le suivi d\'affaires : l\'affaire passera en « finie » et sa livraison sera créée automatiquement.</div>'
+        + paiements.map(c => arcRowHTML(c, -1, true, true)).join('')
         + '<div style="height:18px"></div>';
       continue;
     }
@@ -359,7 +372,8 @@ function onAffairesSearch(v) {
   renderAffaires();
 }
 
-function arcRowHTML(c, i, compact) {
+// paiementAttente : ligne du groupe « paiement en attente » (pas de bouton, reste dû rappelé)
+function arcRowHTML(c, i, compact, paiementAttente) {
   const mode   = MODES_ARC[c.mode_livraison];
   const ville  = [c.code_postal, c.ville].filter(Boolean).join(' ');
   const meta = [
@@ -377,6 +391,8 @@ function arcRowHTML(c, i, compact) {
         <div class="a-name">${esc(c.societe || '—')}</div>
         <div class="a-addr">${esc(ville || c.adresse_facturation || '')}</div>
         <div class="a-meta">${meta}</div>
+        ${paiementAttente ? `<div style="font-size:12px;color:#8A5A12;margin-top:5px"><b style="font-weight:700">⚠</b> Livraison bloquée${
+          c.montant_solde != null ? ` · reste dû ${fmtEuro(c.montant_solde)}` : ''}</div>` : ''}
       </div>
       ${!compact ? `
         <div style="display:flex;gap:6px;flex-shrink:0">

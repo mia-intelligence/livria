@@ -46,6 +46,11 @@ async function toutesLesLignes(construire) {
 // arc_commandes.statut_suivi. « fini » = fabrication terminée et solde
 // encaissé : la seule étape où l'ADV doit créer le stop.
 const STATUT_PRET_A_LIVRER = 'fini';
+// « attente_solde » = sortie de fabrication, règlement pas encore validé dans le
+// suivi : aucune livraison tant que le suivi ne passe pas l'affaire en « fini ».
+const STATUT_PAIEMENT_ATTENTE = 'attente_solde';
+const MESSAGE_PAIEMENT_ATTENTE = 'Paiement en attente pour cette affaire : livraison bloquée. '
+  + 'Enregistrez le règlement dans le suivi d’affaires, la livraison sera alors créée automatiquement.';
 
 // Vrai dès qu'un statut est arrivé. Faux avant la migration
 // 20261005_arc_statut_suivi.sql ou la mise en service de l'envoi : la liste
@@ -92,10 +97,20 @@ async function aSignaler(db, tout) {
     masques = new Set(lignes.map(m => m.reference_complete));
   } catch { /* migration 20260928_arc_masques.sql non jouée */ }
 
-  const arcSansStop = arcs.filter(c =>
+  const sansStop = c =>
     !refsStop.has(c.reference_complete)
     && !affairesStop.has((c.numero_document || '').trim().toUpperCase())
-    && !masques.has(c.reference_complete));
+    && !masques.has(c.reference_complete);
+  const arcSansStop = arcs.filter(sansStop);
+
+  // Affaires sorties de fabrication dont le règlement n'est pas validé : pas de
+  // stop, pas de livraison, mais elles restent sous les yeux de l'ADV.
+  const paiement = !suivi ? [] : (await toutesLesLignes(() =>
+    db.from('arc_commandes').select(ARC_COLS)
+      .or('type_document.eq.ARC,type_document.is.null')
+      .not('numero_document', 'is', null).neq('numero_document', '')
+      .eq('statut_suivi', STATUT_PAIEMENT_ATTENTE)
+      .order('reference_complete', { ascending: true }))).filter(sansStop);
 
   // Tous les stops ouverts, avec leur commande ARC : les anomalies se lisent
   // sur le stop et sur ce que le suivi dit de l'affaire.
@@ -103,12 +118,14 @@ async function aSignaler(db, tout) {
     db.from('stops').select('*').in('statut', ['A_LIVRER', 'EN_COURS']).order('id'));
   const { stops: signales, compteurs } = detecter(await attacheArcParPaquets(db, ouverts), aujourdhuiParis());
   if (arcSansStop.length) compteurs.FINIE_SANS_STOP = arcSansStop.length;
+  if (paiement.length) compteurs.PAIEMENT_ATTENTE = paiement.length;
 
   return {
     jours: ARC_JOURS_A_PLANIFIER,
     depuis: tout || suivi ? null : depuis,
     suivi,
     arc: arcSansStop,
+    paiement,
     stops: signales,
     compteurs,
     anomalies: ANOMALIES,
@@ -458,6 +475,16 @@ module.exports = async function handler(req, res) {
     const VALID_SOCIETES_LIVRAISON = ['ATRIAL', 'ENLEVEMENT', 'TRANSPORTEUR'];
     if (!VALID_SOCIETES_LIVRAISON.includes(societe_livraison)) {
       return res.status(400).json({ error: 'societe_livraison invalide' });
+    }
+
+    // Pas de livraison pour une affaire dont le règlement n'est pas validé dans
+    // le suivi d'affaires (hors SAV, qui ne porte pas de commande ARC).
+    if (arc_reference && !estSav) {
+      const { data: cde } = await db.from('arc_commandes')
+        .select('statut_suivi').eq('reference_complete', arc_reference).maybeSingle();
+      if (cde && cde.statut_suivi === STATUT_PAIEMENT_ATTENTE) {
+        return res.status(409).json({ error: MESSAGE_PAIEMENT_ATTENTE });
+      }
     }
 
     const VALID_TOURNEES = [
