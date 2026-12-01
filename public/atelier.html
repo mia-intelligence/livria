@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LIVRIAL — Planning atelier (bêta)</title>
+  <link rel="icon" href="/images/atrial-logo.jpeg" type="image/jpeg">
+  <meta name="theme-color" content="#0b1212">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Manrope:wght@800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/sorties.css">
+</head>
+<body class="mural">
+  <div class="mu-scene" id="scene">
+
+    <header class="mu-entete">
+      <div class="so-logo" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0b1212" stroke-width="3" stroke-linecap="round"><path d="M5 19C5 11 9 6 19 5"/><path d="M12 19c0-4 2-6 7-7"/></svg>
+      </div>
+      <h1>PLANNING ATELIER</h1>
+      <span class="so-beta">Bêta</span>
+      <div class="mu-nav">
+        <div class="at-filtre" role="group" aria-label="Atelier affiché">
+          <button type="button" data-gamme="" aria-pressed="true">Tous</button>
+          <button type="button" data-gamme="ALU" aria-pressed="false">ALU</button>
+          <button type="button" data-gamme="PVC" aria-pressed="false">PVC</button>
+        </div>
+        <button type="button" class="so-btn" id="btn-plein">Plein écran</button>
+        <a class="so-btn" href="/sorties">Planning des sorties</a>
+        <a class="so-btn" id="btn-retour" href="/adv">Console</a>
+      </div>
+      <div class="mu-kpis">
+        <div class="mu-kpis" id="kpis"></div>
+        <div class="mu-heure">
+          <b id="horloge">--:--</b>
+          <span id="maj">Chargement…</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="mu-jours" id="jours"></main>
+
+    <footer class="mu-pied">
+      <span class="rep"><i class="mode" aria-hidden="true" style="background:var(--at-fab)"></i>En fabrication</span>
+      <span class="rep"><i class="mode" aria-hidden="true" style="background:var(--at-planifie)"></i>Planifiée</span>
+      <span class="rep"><i class="mode" aria-hidden="true" style="background:var(--at-appro)"></i>En appro</span>
+      <span class="rep"><i class="mode" aria-hidden="true" style="background:var(--at-attente)"></i>En attente</span>
+      <span class="rep"><i aria-hidden="true" style="background:#e5534b"></i>Retard : date de sortie dépassée</span>
+      <span>Les affaires sont rangées par semaine de sortie prévue</span>
+      <span>AUT = autres · VR = volets roulants</span>
+    </footer>
+  </div>
+
+  <script src="/js/atelier.js"></script>
+</body>
+</html>

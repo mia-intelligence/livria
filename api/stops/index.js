@@ -1,7 +1,7 @@
 const { getDB, getAdminDB } = require('../../lib/db');
 const { requireAuth } = require('../../lib/auth');
 const { geocoder } = require('../../lib/geo');
-const { lireSorties, modifierDateSortie, modifierModeSortie, historiqueDates, enregistrerAdresseArc, aujourdhuiParis } = require('../../lib/sorties');
+const { lireSorties, lireAtelier, modifierDateSortie, modifierModeSortie, historiqueDates, enregistrerAdresseArc, aujourdhuiParis } = require('../../lib/sorties');
 const { ANOMALIES, detecter } = require('../../lib/signaler');
 
 // Colonnes de arc_commandes utiles au stop : identification, coordonnées de
@@ -187,6 +187,17 @@ module.exports = async function handler(req, res) {
       if (!['ADV', 'ADMIN'].includes(role)) return res.status(403).json({ error: 'Accès refusé' });
       try {
         return res.status(200).json(await lireSorties(db, req.query.from, req.query.to));
+      } catch (e) {
+        return res.status(e.status || 500).json({ error: e.message });
+      }
+    }
+
+    // Planning atelier (bêta) : ?atelier=1
+    // Affaires en fabrication, planifiées, en appro ou en attente. ADV et ADMIN.
+    if (req.query.atelier === '1') {
+      if (!['ADV', 'ADMIN'].includes(role)) return res.status(403).json({ error: 'Accès refusé' });
+      try {
+        return res.status(200).json(await lireAtelier(db));
       } catch (e) {
         return res.status(e.status || 500).json({ error: e.message });
       }

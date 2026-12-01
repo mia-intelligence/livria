@@ -26,6 +26,11 @@
   --mode-vl: #8ab8ff;      /* livraison ATRIAL véhicule léger : bleu ciel */
   --mode-trans: #f5b657;   /* transporteur : ambre (comme la console ADV) */
   --mode-enlev: #c9a8ff;   /* enlèvement client : mauve */
+  /* Couleur de chaque statut du planning atelier */
+  --at-fab: #8fe0e0;       /* en fabrication : turquoise */
+  --at-planifie: #8ab8ff;  /* planifiée : bleu ciel */
+  --at-appro: #f5b657;     /* en appro : ambre */
+  --at-attente: #a9b8b8;   /* en attente : gris */
 }
 
 * { box-sizing: border-box; }
@@ -280,3 +285,24 @@ body.mural { overflow: hidden; height: 100vh; min-height: 0; display: block; }
 .mu-choix { margin-left: 4px; }
 .mu-choix button { padding: 0 10px; }
 .mu-kpis { gap: 22px; }
+
+/* ── Planning atelier (bêta) : mêmes étiquettes que le planning des sorties ── */
+.at-filtre { display: flex; gap: 4px; background: var(--fond-3); border: 1px solid var(--trait-2); border-radius: 8px; padding: 4px; }
+.at-filtre button { height: 40px; padding: 0 14px; border: 0; border-radius: 6px; background: transparent; color: var(--texte-2); font-size: 15px; font-weight: 700; cursor: pointer; }
+.at-filtre button[aria-pressed="true"] { background: var(--turquoise); color: var(--fond); }
+.mu-kpi.k-fab b { color: var(--at-fab); } .mu-kpi.k-planifie b { color: var(--at-planifie); } .mu-kpi.k-appro b { color: var(--at-appro); }
+.mu-bloc.b-fab .mu-bloc-haut span { color: var(--at-fab); }
+.mu-bloc.b-planifie .mu-bloc-haut span { color: var(--at-planifie); }
+.mu-bloc.b-appro .mu-bloc-haut span { color: var(--at-appro); }
+.mu-bloc.b-attente .mu-bloc-haut span { color: var(--at-attente); }
+.mu-carte.at { border-left-color: var(--at-fab); }
+.mu-carte.at.s-planifie { border-left-color: var(--at-planifie); }
+.mu-carte.at.s-appro { border-left-color: var(--at-appro); }
+.mu-carte.at.s-attente { border-left-color: var(--at-attente); }
+.mu-carte.at .chantier { color: var(--at-fab); }
+.mu-carte.at.s-planifie .chantier { color: var(--at-planifie); }
+.mu-carte.at.s-appro .chantier { color: var(--at-appro); }
+.mu-carte.at.s-attente .chantier { color: var(--at-attente); }
+.mu-carte.at.retard { border-left-color: var(--rouge); background: var(--rouge-fond); }
+.mu-c1 .gamme { flex: none; height: 14px; line-height: 14px; font-size: 10px; font-weight: 800; border: 1px solid #8fa3a3; color: var(--texte-2); border-radius: 3px; padding: 0 3px; }
+.mu-c3 .sortie { color: var(--texte-2); }
