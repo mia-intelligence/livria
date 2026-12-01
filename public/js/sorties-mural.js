@@ -98,38 +98,42 @@
   }
 
   // ── Répartition en colonnes ───────────────────────────────────────────────
-  // Nombre d'étiquettes qui tiennent sur une colonne dans une hauteur donnée.
-  const capacite = h => Math.max(0, Math.floor((h - HAUT_BLOC + ECART) / (HAUT_CARTE + ECART)));
+  // Les blocs d'un jour sont empilés sur toute la largeur du jour : LIVRAISONS
+  // ATRIAL en premier, puis TRANSPORTEUR et ENLÈVEMENT CLIENT à la suite (demande
+  // de Michel, 30/11/2026 : plus de colonne à part pour un seul transporteur).
+  // Tous les blocs ont le même nombre de colonnes d'étiquettes, de largeur égale.
+  const COLS_MIN = 2, COLS_MAX = 4;
 
-  // Décide, pour un jour, sur combien de colonnes d'étiquettes s'affiche chaque bloc.
+  // Nombre de lignes d'étiquettes à partager entre n blocs empilés dans une hauteur h.
+  const capacite = (h, n) => {
+    const blocs = n || 1;
+    return Math.max(0, Math.floor((h - blocs * (HAUT_BLOC - ECART) - (blocs - 1) * ECART_BLOCS) / (HAUT_CARTE + ECART)));
+  };
+
+  // Décide, pour un jour, du nombre de colonnes et des lignes accordées à chaque bloc.
   //   h : hauteur disponible sous l'en-tête du jour
-  // Règle : une colonne tant que tout tient ; sinon le bloc passe sur deux colonnes.
+  // Règle : deux colonnes égales tant que tout tient ; sinon trois, puis quatre.
+  // Au-delà, le surplus est tronqué et annoncé (« + n sorties non affichées »).
   function repartir(atrial, trans, enlev, h) {
-    const cote = [['TRANSPORTEUR', trans], ['ENLÈVEMENT CLIENT', enlev]].filter(b => b[1].length);
-    const max1 = capacite(h);                         // seuil d'un bloc seul dans sa colonne
+    const blocs = [['LIVRAISONS ATRIAL', atrial], ['TRANSPORTEUR', trans], ['ENLÈVEMENT CLIENT', enlev]]
+      .filter(([, cartes], i) => i === 0 || cartes.length)      // ATRIAL toujours affiché, même vide
+      .map(([titre, cartes]) => ({ titre, cartes }));
+    const dispo = capacite(h, blocs.length);
+    // Un bloc vide occupe une ligne (« Aucune livraison ATRIAL »)
+    const lignes = (b, cols) => Math.max(1, Math.ceil(b.cartes.length / cols));
+    const total = cols => blocs.reduce((n, b) => n + lignes(b, cols), 0);
 
-    // Ni transporteur ni enlèvement : ATRIAL prend tout le jour, sur deux colonnes d'étiquettes
-    if (!cote.length) return { gauche: { titre: 'LIVRAISONS ATRIAL', cartes: atrial, cols: 2, lignes: max1 }, droite: [] };
+    let cols = COLS_MIN;
+    while (cols < COLS_MAX && total(cols) > dispo) cols++;
 
-    const gauche = { titre: 'LIVRAISONS ATRIAL', cartes: atrial, cols: atrial.length > max1 ? 2 : 1, lignes: max1 };
-
-    // Colonne de droite : un ou deux blocs l'un au-dessus de l'autre
-    const dispo = capacite(h - (cote.length - 1) * (HAUT_BLOC + ECART_BLOCS)); // lignes à partager
-    const blocs = cote.map(([titre, cartes]) => ({ titre, cartes, cols: 1 }));
-    const lignes = b => Math.ceil(b.cartes.length / b.cols);
-    const total = () => blocs.reduce((n, b) => n + lignes(b), 0);
-    // Tant que ça ne tient pas, le bloc le plus chargé encore sur une colonne passe sur deux
-    while (total() > dispo && blocs.some(b => b.cols === 1)) {
-      blocs.filter(b => b.cols === 1).sort((a, b) => b.cartes.length - a.cartes.length)[0].cols = 2;
-    }
-    // Lignes accordées à chaque bloc (le surplus éventuel est tronqué et signalé)
+    // Lignes accordées à chaque bloc : chacun garde au moins une ligne
     let reste = dispo;
     blocs.forEach((b, i) => {
-      const autres = blocs.slice(i + 1).reduce((n, x) => n + Math.min(lignes(x), 1), 0);
-      b.lignes = Math.max(1, Math.min(lignes(b), reste - autres));
+      b.cols = cols;
+      b.lignes = Math.max(1, Math.min(lignes(b, cols), reste - (blocs.length - 1 - i)));
       reste -= b.lignes;
     });
-    return { gauche, droite: blocs };
+    return { cols, blocs };
   }
 
   // ── Rendu ─────────────────────────────────────────────────────────────────
@@ -159,7 +163,7 @@
   function bloc(b) {
     const place = b.cols * b.lignes;
     let cartes = b.cartes.map(carte);
-    // Trop d'étiquettes même sur deux colonnes : la dernière case annonce le reste
+    // Trop d'étiquettes même sur quatre colonnes : la dernière case annonce le reste
     if (cartes.length > place) {
       const cachees = cartes.length - (place - 1);
       cartes = cartes.slice(0, place - 1);
@@ -203,9 +207,7 @@
         + '<h2>' + JOURS[j.date.getDay()] + ' ' + j.date.getDate() + '</h2>'
         + '<span class="nb">' + duJour.length + '</span><span class="lib">' + (duJour.length > 1 ? 'sorties' : 'sortie') + '</span></div>'
         + '<div class="mu-totaux">' + t[0] + ' ALU · ' + t[1] + ' PVC · ' + t[2] + ' autres · ' + t[3] + ' VR</div>'
-        + '<div class="mu-cols" style="grid-template-columns:' + (r.droite.length ? 'repeat(2,minmax(0,1fr))' : 'minmax(0,1fr)') + '">'
-        + '<div class="mu-col">' + bloc(r.gauche) + '</div>'
-        + (r.droite.length ? '<div class="mu-col">' + r.droite.map(bloc).join('') + '</div>' : '')
+        + '<div class="mu-cols"><div class="mu-col">' + r.blocs.map(bloc).join('') + '</div>'
         + '</div></section>';
     }).join('');
 
@@ -262,7 +264,7 @@
     setInterval(charger, RAFRAICHISSEMENT_MS);   // rafraîchissement automatique
   }
 
-  // Exposé pour les essais (seuils de passage sur deux colonnes)
+  // Exposé pour les essais (seuils de passage sur trois puis quatre colonnes)
   window.LivrialMural = { capacite, repartir };
 
   demarrer();
