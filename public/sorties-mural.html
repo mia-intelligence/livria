@@ -21,14 +21,19 @@
       <span class="so-beta">Bêta</span>
       <div class="mu-nav">
         <button type="button" class="so-btn fleche" id="btn-prec" aria-label="Jour précédent">‹</button>
-        <button type="button" class="so-btn" id="btn-auj">Aujourd’hui</button>
+        <span class="mu-date-zone">
+          <button type="button" class="so-btn" id="btn-auj" aria-label="Choisir une date au calendrier" aria-haspopup="dialog">Aujourd’hui<span class="chevron" aria-hidden="true">▼</span></button>
+          <input type="date" class="mu-date" id="choix-date" tabindex="-1" aria-hidden="true">
+        </span>
         <button type="button" class="so-btn fleche" id="btn-suiv" aria-label="Jour suivant">›</button>
+        <button type="button" class="so-btn" id="btn-retour-auj" hidden>Revenir à aujourd’hui</button>
         <div class="mu-choix" role="group" aria-label="Nombre de jours affichés">
           <button type="button" id="btn-3" aria-pressed="true">3 jours</button>
           <button type="button" id="btn-4" aria-pressed="false">4 jours</button>
         </div>
         <button type="button" class="so-btn" id="btn-plein">Plein écran</button>
         <a class="so-btn" href="/sorties/semaine">Vue semaine</a>
+        <a class="so-btn" href="/atelier">Atelier</a>
         <a class="so-btn" id="btn-retour" href="/adv">Console</a>
       </div>
       <div class="mu-kpis">
@@ -44,14 +49,28 @@
 
     <footer class="mu-pied">
       <span class="rep"><i aria-hidden="true" style="background:#3ccf8e"></i>Prête au départ</span>
-      <span class="rep"><i aria-hidden="true" style="background:#e5534b"></i>Retard (mention RETARD, fond rouge)</span>
-      <span class="rep"><i aria-hidden="true" style="background:#5c6b6b"></i>Sortie réalisée (estompée)</span>
-      <span>VL = véhicule léger (sinon PL)</span>
-      <span>Ligne du bas : Production · Sortie</span>
+      <span class="rep"><i aria-hidden="true" style="background:#e5534b"></i>Retard</span>
+      <span class="rep"><i aria-hidden="true" style="background:#5c6b6b"></i>Réalisée (estompée)</span>
+      <span class="rep"><i class="mode" aria-hidden="true" style="background:var(--mode-pl)"></i>PL (poids lourd)</span>
+      <span class="rep"><i class="mode" aria-hidden="true" style="background:var(--mode-vl)"></i>VL (véhicule léger)</span>
+      <span class="rep"><i class="mode" aria-hidden="true" style="background:var(--mode-trans)"></i>Transporteur</span>
+      <span class="rep"><i class="mode" aria-hidden="true" style="background:var(--mode-enlev)"></i>Enlèvement (fenêtre à part)</span>
+      <span>Bas d’étiquette : Production · Sortie</span>
       <span>GAG. = gagnée · PRÉPA. = en préparation · EN LIV. = en livraison</span>
       <span>AUT = autres · VR = volets roulants</span>
-      <span>Cliquez sur une affaire pour ouvrir sa fiche</span>
     </footer>
+
+    <!-- Fenêtre des enlèvements d'un jour -->
+    <div class="mu-fenetre" id="fenetre" hidden>
+      <div class="mu-fenetre-boite" role="dialog" aria-modal="true" aria-labelledby="fenetre-titre">
+        <div class="mu-fenetre-haut">
+          <h2 id="fenetre-titre"></h2>
+          <span id="fenetre-nb"></span>
+          <button type="button" class="so-btn" id="fenetre-fermer">Fermer</button>
+        </div>
+        <div class="mu-fenetre-corps" id="fenetre-corps"></div>
+      </div>
+    </div>
   </div>
 
   <!-- Fiche latérale d'une sortie (hors de la scène mise à l'échelle) -->

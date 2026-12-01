@@ -1,7 +1,7 @@
 const { getDB, getAdminDB } = require('../../lib/db');
 const { requireAuth } = require('../../lib/auth');
 const { geocoder } = require('../../lib/geo');
-const { lireSorties, modifierDateSortie, historiqueDates, enregistrerAdresseArc, aujourdhuiParis } = require('../../lib/sorties');
+const { lireSorties, lireAtelier, modifierDateSortie, modifierModeSortie, historiqueDates, enregistrerAdresseArc, aujourdhuiParis } = require('../../lib/sorties');
 const { ANOMALIES, detecter } = require('../../lib/signaler');
 
 // Colonnes de arc_commandes utiles au stop : identification, coordonnées de
@@ -192,6 +192,17 @@ module.exports = async function handler(req, res) {
       }
     }
 
+    // Planning atelier (bêta) : ?atelier=1
+    // Affaires en fabrication, planifiées, en appro ou en attente. ADV et ADMIN.
+    if (req.query.atelier === '1') {
+      if (!['ADV', 'ADMIN'].includes(role)) return res.status(403).json({ error: 'Accès refusé' });
+      try {
+        return res.status(200).json(await lireAtelier(db));
+      } catch (e) {
+        return res.status(e.status || 500).json({ error: e.message });
+      }
+    }
+
     // Planning des sorties (bêta) : historique des dates d'un stop
     // ?sorties=historique&stop_id=...
     if (req.query.sorties === 'historique') {
@@ -365,6 +376,19 @@ module.exports = async function handler(req, res) {
     }
   }
 
+  // Planning des sorties (bêta) : modifier le mode de sortie d'un stop
+  // POST ?sorties=mode  { stop_id, mode }  — mode : PL, VL, TRANS ou ENLEV.
+  // ADV et ADMIN, tracé dans activity_logs
+  if (req.method === 'POST' && req.query.sorties === 'mode') {
+    if (!['ADV', 'ADMIN'].includes(role)) return res.status(403).json({ error: 'Accès refusé' });
+    const { stop_id, mode } = req.body || {};
+    try {
+      return res.status(200).json(await modifierModeSortie(db, stop_id, mode, session.users.identifiant));
+    } catch (e) {
+      return res.status(e.status || 500).json({ error: e.message });
+    }
+  }
+
   // Planning des sorties : adresse de livraison d'une affaire sans stop
   // POST ?sorties=coordonnees  { arc_reference, adresse, telephone }  — ADV et ADMIN
   if (req.method === 'POST' && req.query.sorties === 'coordonnees') {
@@ -414,7 +438,14 @@ module.exports = async function handler(req, res) {
       reference_client,
       arc_reference,
       sav,
+      commentaire,
     } = req.body;
+
+    // Commentaire libre de l'ADV (ce que l'on livre, précisions de facturation)
+    const commentaireAdv = ['ADV', 'ADMIN'].includes(role) ? String(commentaire == null ? '' : commentaire).trim() : '';
+    if (commentaireAdv.length > 500) {
+      return res.status(400).json({ error: 'Commentaire trop long (500 caractères au plus)' });
+    }
 
     // Livraison SAV : ajout pour un client, sans commande ARC (facture
     // Prodevis), hors suivi d'affaires. Décision ADV / admin.
@@ -488,6 +519,8 @@ module.exports = async function handler(req, res) {
         // Envoyé seulement s'il est coché : la création ordinaire ne dépend
         // pas de la colonne (migration 20261118_stop_sav.sql).
         ...(estSav ? { sav: true } : {}),
+        // Idem : envoyé seulement s'il est rempli (migration 20261201_commentaire_adv.sql)
+        ...(commentaireAdv ? { commentaire_adv: commentaireAdv } : {}),
       })
       .select('*, stop_photos(id, photo_url, type, created_at)')
       .single();
