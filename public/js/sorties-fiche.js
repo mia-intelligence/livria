@@ -76,11 +76,11 @@
         + '<div class="so-champ">Date de sortie prévue<b>' + esc(dateLongue(s.date)) + '</b></div>'
         + '<div class="so-champ">Mode de sortie<b>' + (MODES[s.mode] || esc(s.mode)) + '</b></div>'
         + '<div id="fiche-mode">' + (s.source === 'arc'
-            ? '<span class="so-note">Mode modifiable une fois l’affaire dans LIVRIAL.</span>' : '')
+            ? '<span class="so-note">Fabrication non terminée : le mode de sortie se modifie dans le suivi d’affaires.</span>' : '')
         + '</div>'
         + (s.retard ? '<span class="so-alerte">En retard : la date de sortie est atteinte ou dépassée.</span>' : '')
         + '<div id="fiche-date">' + (s.source === 'arc'
-            ? '<span class="so-note">Date modifiable une fois l’affaire dans LIVRIAL.</span>'
+            ? '<span class="so-note">Fabrication non terminée : la date de sortie se modifie dans le suivi d’affaires.</span>'
             : (s.realisee ? '<span class="so-note">Sortie réalisée : la date n’est plus modifiable.</span>' : ''))
         + '</div></section>'
 
