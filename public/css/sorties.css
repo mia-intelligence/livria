@@ -25,7 +25,7 @@
   --mode-pl: #8fe0e0;      /* livraison ATRIAL poids lourd : turquoise Atrial */
   --mode-vl: #8ab8ff;      /* livraison ATRIAL véhicule léger : bleu ciel */
   --mode-trans: #f5b657;   /* transporteur : ambre (comme la console ADV) */
-  --mode-enlev: #c9d6d6;   /* enlèvement client : gris clair */
+  --mode-enlev: #c9a8ff;   /* enlèvement client : mauve */
 }
 
 * { box-sizing: border-box; }
