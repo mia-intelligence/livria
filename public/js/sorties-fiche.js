@@ -75,6 +75,9 @@
         + '<section class="bloc"><h3>SORTIE</h3>'
         + '<div class="so-champ">Date de sortie prévue<b>' + esc(dateLongue(s.date)) + '</b></div>'
         + '<div class="so-champ">Mode de sortie<b>' + (MODES[s.mode] || esc(s.mode)) + '</b></div>'
+        + '<div id="fiche-mode">' + (s.source === 'arc'
+            ? '<span class="so-note">Mode modifiable une fois l’affaire dans LIVRIAL.</span>' : '')
+        + '</div>'
         + (s.retard ? '<span class="so-alerte">En retard : la date de sortie est atteinte ou dépassée.</span>' : '')
         + '<div id="fiche-date">' + (s.source === 'arc'
             ? '<span class="so-note">Date modifiable une fois l’affaire dans LIVRIAL.</span>'
@@ -104,6 +107,7 @@
       $('voile').hidden = false;
       $('fiche-fermer').addEventListener('click', fermer);
       $('fiche').focus();
+      if (s.mode_modifiable) installerMode(s);
       if (s.date_modifiable) installerDate(s);
       if (s.coordonnees_modifiables) installerCoordonnees(s);
       if (s.source === 'stop') chargerHistorique(s);
@@ -122,6 +126,61 @@
       await options.recharger();
       if (options.sortie(cle)) ouvrir(cle); else fermer();
       annoncer(message);
+    }
+
+    // ── Modification du mode de sortie ──────────────────────────────────────
+    // Exemple : le client devait être livré et vient finalement chercher sa commande.
+    function installerMode(s) {
+      const zone = $('fiche-mode');
+      zone.innerHTML =
+        '<label class="so-champ" for="mode-nouveau">Nouveau mode de sortie'
+        + '<select id="mode-nouveau">' + Object.keys(MODES).map(m =>
+            '<option value="' + m + '"' + (m === s.mode ? ' selected' : '') + '>' + MODES[m] + '</option>').join('') + '</select></label>'
+        + '<span class="so-alerte" id="mode-erreur" role="alert"></span>'
+        + '<div id="mode-confirm"></div>'
+        + '<button type="button" class="so-primaire" id="mode-enregistrer">Modifier le mode</button>';
+
+      const champ = $('mode-nouveau'), err = $('mode-erreur'), conf = $('mode-confirm'), bouton = $('mode-enregistrer');
+      const annuler = () => { conf.innerHTML = ''; bouton.hidden = false; };
+      champ.addEventListener('change', () => { err.textContent = ''; annuler(); });
+
+      // 1er clic : contrôle, puis demande de confirmation (ancien et nouveau mode)
+      bouton.addEventListener('click', () => {
+        const v = champ.value;
+        err.textContent = '';
+        if (v === s.mode) { err.textContent = 'Le nouveau mode est identique à l’ancien.'; return; }
+        bouton.hidden = true;
+        conf.innerHTML = '<div class="so-confirm"><span>Confirmer le changement de mode ?<br>Ancien mode : <strong>' + MODES[s.mode]
+          + '</strong><br>Nouveau mode : <strong>' + MODES[v] + '</strong><br>La modification sera enregistrée avec votre nom.</span>'
+          + '<div><button type="button" class="so-primaire" id="mode-oui">Confirmer</button>'
+          + '<button type="button" class="so-btn" id="mode-non">Annuler</button></div></div>';
+        $('mode-non').addEventListener('click', () => { annuler(); bouton.focus(); });
+        $('mode-oui').addEventListener('click', () => enregistrerMode(s, v));
+        $('mode-oui').focus();
+      });
+    }
+
+    // 2e clic : enregistrement
+    async function enregistrerMode(s, nouveau) {
+      const oui = $('mode-oui'), err = $('mode-erreur');
+      oui.disabled = true; oui.textContent = 'Enregistrement…';
+      try {
+        const res = await fetch('/api/stops?sorties=mode', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ stop_id: s.stop_id, mode: nouveau }),
+        });
+        if (res.status === 401) { window.location.href = '/'; return; }
+        const corps = await res.json();
+        if (!res.ok) throw new Error(corps.error || 'Erreur ' + res.status);
+        const livraison = nouveau === 'PL' || nouveau === 'VL';
+        await apresEnregistrement(s.cle, 'Mode de sortie modifié : ' + MODES[nouveau] + '.'
+          + (livraison && !corps.tournee ? ' Tournée à choisir dans la console.' : '')
+          + (corps.tracee ? '' : ' Attention : la trace n’a pas pu être enregistrée.'));
+      } catch (e) {
+        $('mode-confirm').innerHTML = '';
+        $('mode-enregistrer').hidden = false;
+        err.textContent = 'Mode non modifié : ' + e.message;
+      }
     }
 
     // ── Modification de la date de sortie ───────────────────────────────────

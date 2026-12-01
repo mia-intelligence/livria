@@ -1,7 +1,7 @@
 const { getDB, getAdminDB } = require('../../lib/db');
 const { requireAuth } = require('../../lib/auth');
 const { geocoder } = require('../../lib/geo');
-const { lireSorties, modifierDateSortie, historiqueDates, enregistrerAdresseArc, aujourdhuiParis } = require('../../lib/sorties');
+const { lireSorties, modifierDateSortie, modifierModeSortie, historiqueDates, enregistrerAdresseArc, aujourdhuiParis } = require('../../lib/sorties');
 const { ANOMALIES, detecter } = require('../../lib/signaler');
 
 // Colonnes de arc_commandes utiles au stop : identification, coordonnées de
@@ -360,6 +360,19 @@ module.exports = async function handler(req, res) {
     const { stop_id, date } = req.body || {};
     try {
       return res.status(200).json(await modifierDateSortie(db, stop_id, date, session.users.identifiant));
+    } catch (e) {
+      return res.status(e.status || 500).json({ error: e.message });
+    }
+  }
+
+  // Planning des sorties (bêta) : modifier le mode de sortie d'un stop
+  // POST ?sorties=mode  { stop_id, mode }  — mode : PL, VL, TRANS ou ENLEV.
+  // ADV et ADMIN, tracé dans activity_logs
+  if (req.method === 'POST' && req.query.sorties === 'mode') {
+    if (!['ADV', 'ADMIN'].includes(role)) return res.status(403).json({ error: 'Accès refusé' });
+    const { stop_id, mode } = req.body || {};
+    try {
+      return res.status(200).json(await modifierModeSortie(db, stop_id, mode, session.users.identifiant));
     } catch (e) {
       return res.status(e.status || 500).json({ error: e.message });
     }
