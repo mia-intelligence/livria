@@ -202,13 +202,23 @@ body.mural { overflow: hidden; height: 100vh; min-height: 0; display: block; }
 .mu-jour-haut .nb { margin-left: auto; font-size: 22px; font-weight: 800; }
 .mu-jour-haut .lib { font-size: 13px; color: var(--texte-2); }
 .mu-totaux { font-size: 14px; color: var(--texte-3); padding: 0 4px; height: 18px; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mu-cols { flex: 1; min-height: 0; display: grid; gap: 6px; }
-.mu-col { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+/* Zone des étiquettes d'un jour. Elle ne montre pas de barre de défilement : un jour
+   qui déborde même sur quatre colonnes défile lentement (sorties-mural.js). */
+.mu-cols { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.mu-cols::-webkit-scrollbar { display: none; }
+.mu-jour.defile .mu-jour-haut .lib::after { content: ' · défilement'; color: var(--turquoise-clair); }
+.mu-col { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .mu-bloc { min-width: 0; display: flex; flex-direction: column; gap: 3px; background: #0e1717; border-radius: 6px; padding: 3px; overflow: hidden; }
 .mu-bloc-haut { height: 24px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 3px; border-bottom: 1px solid #243333; }
 .mu-bloc-haut span { font-size: 13px; font-weight: 800; letter-spacing: .06em; color: var(--turquoise-clair); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mu-bloc-haut b { font-size: 15px; font-weight: 800; }
-.mu-cartes { display: grid; gap: 3px; align-content: start; }
+/* Lecture par client : le nom une seule fois, ses affaires dessous. --cols est
+   posé sur le jour par sorties-mural.js (2, 3 ou 4 colonnes égales). */
+.mu-groupes { column-count: var(--cols, 2); column-gap: 6px; }
+.mu-groupe { break-inside: avoid; display: flex; flex-direction: column; gap: 3px; padding-bottom: 6px; }
+.mu-client { height: 20px; display: flex; align-items: center; gap: 6px; padding: 0 2px; min-width: 0; }
+.mu-client span { font-family: Manrope, Inter, sans-serif; font-size: 15px; font-weight: 800; color: var(--texte); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mu-client b { flex: none; font-size: 11px; font-weight: 800; color: var(--texte-2); background: var(--trait-2); border-radius: 8px; padding: 0 6px; line-height: 16px; }
 .mu-vide { font-size: 14px; color: var(--texte-off); text-align: center; padding: 14px 0; }
 
 .mu-carte { height: 54px; min-width: 0; background: var(--carte); border-left: 4px solid var(--carte); border-radius: 4px; padding: 3px 5px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
@@ -221,13 +231,13 @@ body.mural { overflow: hidden; height: 100vh; min-height: 0; display: block; }
 .mu-c1 { height: 18px; line-height: 18px; display: flex; align-items: center; gap: 4px; min-width: 0; }
 .mu-c1 .mode { flex: none; height: 14px; line-height: 14px; font-size: 10px; font-weight: 800; background: var(--mode-pl); color: var(--fond); border-radius: 3px; padding: 0 3px; }
 .mu-carte.m-vl .mode { background: var(--mode-vl); }
-.mu-carte.m-vl .client { color: var(--mode-vl); }
-.mu-carte.m-trans .client { color: var(--mode-trans); }
-.mu-carte.m-enlev .client { color: var(--mode-enlev); }
+.mu-carte .chantier { color: var(--mode-pl); }
+.mu-carte.m-vl .chantier { color: var(--mode-vl); }
+.mu-carte.m-trans .chantier { color: var(--mode-trans); }
+.mu-carte.m-enlev .chantier { color: var(--mode-enlev); }
 .mu-bloc.b-trans .mu-bloc-haut span { color: var(--mode-trans); }
 .mu-bloc.b-enlev .mu-bloc-haut span { color: var(--mode-enlev); }
-.mu-c1 .client { font-family: Manrope, Inter, sans-serif; font-size: 15px; font-weight: 800; color: var(--turquoise-clair); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
-.mu-c1 .chantier { font-size: 12px; color: #b9caca; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 10 0; }
+.mu-c1 .chantier { font-size: 14px; font-weight: 700; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 0; }
 .mu-c2 { height: 16px; line-height: 16px; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mu-c3 { height: 14px; line-height: 14px; display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; }
 .mu-c3 .statuts { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--texte-2); }
@@ -238,6 +248,29 @@ body.mural { overflow: hidden; height: 100vh; min-height: 0; display: block; }
 .mu-pied .rep { display: flex; align-items: center; gap: 6px; }
 .mu-pied .rep i { width: 5px; height: 16px; }
 .mu-pied .rep i.mode { width: 12px; height: 12px; border-radius: 3px; }
+
+/* Enlèvements : sortis du tableau, annoncés en bas du jour */
+.mu-enlev { flex: none; height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: #1b1830; border: 1px solid #4b3f78; border-left: 4px solid var(--mode-enlev); border-radius: 6px; color: var(--mode-enlev); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.mu-enlev b { font-size: 20px; font-weight: 800; }
+.mu-enlev .faits { font-size: 13px; font-weight: 600; color: var(--texte-3); }
+.mu-enlev .voir { margin-left: auto; font-size: 13px; font-weight: 800; }
+.mu-enlev:hover, .mu-enlev:focus-visible { outline: 2px solid var(--mode-enlev); outline-offset: -2px; }
+
+/* Fenêtre des enlèvements d'un jour (dans la scène, donc à la même échelle) */
+.mu-fenetre { position: absolute; inset: 0; z-index: 5; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; }
+.mu-fenetre[hidden] { display: none; }
+.mu-fenetre-boite { width: 1280px; max-height: 900px; display: flex; flex-direction: column; background: var(--fond-2); border: 1px solid var(--mode-enlev); border-radius: 10px; padding: 14px; gap: 10px; }
+.mu-fenetre-haut { flex: none; display: flex; align-items: baseline; gap: 14px; }
+.mu-fenetre-haut h2 { margin: 0; font-family: Manrope, Inter, sans-serif; font-size: 24px; font-weight: 800; color: var(--mode-enlev); }
+.mu-fenetre-haut span { font-size: 15px; color: var(--texte-2); }
+.mu-fenetre-haut .so-btn { margin-left: auto; height: 44px; font-size: 15px; align-self: center; }
+.mu-fenetre-corps { min-height: 0; overflow-y: auto; --cols: 4; }
+
+/* Calendrier du bouton « Aujourd'hui » : le champ est invisible, seul son calendrier s'ouvre */
+.mu-date-zone { position: relative; display: flex; }
+.mu-date { position: absolute; left: 0; bottom: 0; width: 100%; height: 0; opacity: 0; border: 0; padding: 0; pointer-events: none; }
+.mu-nav .so-btn .chevron { margin-left: 6px; font-size: 11px; color: var(--texte-3); }
+.mu-nav .so-btn[hidden] { display: none; }
 
 /* En-tête du mural : liens « Vue semaine » et « Console » */
 .mu-nav .so-btn { padding: 0 12px; white-space: nowrap; }
