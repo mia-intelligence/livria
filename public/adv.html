@@ -424,7 +424,7 @@
     </div>
     <div class="field">
       <label>Type *</label>
-      <select id="ns-type">
+      <select id="ns-type" onchange="onNsTypeChange()">
         <option value="ATRIAL">ATRIAL</option>
         <option value="ENLEVEMENT">ENLÈVEMENT</option>
         <option value="TRANSPORTEUR">TRANSPORTEUR</option>
@@ -480,6 +480,11 @@
     <div class="field" style="margin-top:12px">
       <label>Date de livraison *</label>
       <input type="date" id="ns-date-tournee">
+    </div>
+    <div class="field" style="margin-top:12px">
+      <label for="ns-commentaire">Commentaire <span style="font-weight:400;color:var(--ink-mute);font-size:11px">— ce que l'on livre, précisions utiles à la facturation</span></label>
+      <textarea id="ns-commentaire" rows="3" maxlength="500" placeholder="Ex : 2 poignées et 1 gâche en remplacement, à facturer"
+                style="width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;color:var(--ink);resize:vertical"></textarea>
     </div>
     <div class="modal-actions">
       <button class="btn" onclick="closeNewStopModal()">Annuler</button>

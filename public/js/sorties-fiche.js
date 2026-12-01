@@ -92,6 +92,8 @@
               + '</div></section>'
             : '')
 
+        + (s.commentaire ? '<section class="bloc"><h3>COMMENTAIRE</h3><div class="so-champ"><b class="so-commentaire">' + esc(s.commentaire) + '</b></div></section>' : '')
+
         + '<section><h3>STATUTS</h3><div class="so-deux">'
         + '<div><span>Production</span><strong class="' + classeProd(s) + '">' + esc(libProd(s)) + '</strong></div>'
         + '<div><span>Sortie (LIVRIAL)</span><strong class="' + classeSortie(s) + '">' + esc(libSortie(s)) + '</strong></div></div>'

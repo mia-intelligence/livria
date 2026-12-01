@@ -1023,7 +1023,9 @@ function openNewStopModal(garderBrouillon) {
   document.getElementById('ns-arc-recherche').value = '';
   document.getElementById('ns-arc-resultats').classList.add('hidden');
   document.getElementById('ns-sav').checked = false;
+  document.getElementById('ns-commentaire').value = '';
   onNsSavChange();
+  onNsTypeChange();
 }
 
 function closeNewStopModal() {
@@ -1320,6 +1322,7 @@ function ficheHistoriqueHTML(s) {
       ${champ('Gamme', esc(arc.gamme))}
       ${champ('Livraison prévue sur l\'ARC', arc.date_livraison_prevue ? fmtDateFr(arc.date_livraison_prevue) + (arc.mode_livraison ? ' · ' + esc(arc.mode_livraison) : '') : '')}
       ${champ('Date corrigée dans le suivi', arc.date_sortie_suivi ? fmtDateFr(arc.date_sortie_suivi) : '')}
+      ${champ('Commentaire ADV', esc(s.commentaire_adv), true)}
       ${champ('Commentaire magasin', esc(s.commentaire_magasin), true)}
     </div>
 
@@ -1355,6 +1358,25 @@ function onNsTourneeChange() {
   if (tournee === 'ENLEVEMENT')   typeEl.value = 'ENLEVEMENT';
   else if (tournee === 'TRANSPORTEUR') typeEl.value = 'TRANSPORTEUR';
   else if (tournee)               typeEl.value = 'ATRIAL';
+  onNsTypeChange();
+}
+
+// Type choisi : la tournée et le véhicule ne se choisissent que pour une
+// livraison ATRIAL. Pour un enlèvement ou un transporteur, ils sont grisés
+// (demande de Michel, 30/11/2026) ; la tournée porte alors le nom du type.
+function onNsTypeChange() {
+  const type      = document.getElementById('ns-type').value;
+  const tourneeEl = document.getElementById('ns-tournee');
+  const vehiculeEl = document.getElementById('ns-vehicule');
+  const atrial = type === 'ATRIAL';
+  if (!atrial) tourneeEl.value = type;
+  else if (['ENLEVEMENT', 'TRANSPORTEUR'].includes(tourneeEl.value)) tourneeEl.value = '';
+  [tourneeEl, vehiculeEl].forEach(el => {
+    el.disabled = !atrial;
+    el.style.opacity = atrial ? '' : '.45';
+    el.style.cursor = atrial ? '' : 'not-allowed';
+    el.title = atrial ? '' : 'Sans objet pour un enlèvement ou un transporteur';
+  });
 }
 
 // Case « Livraison SAV » : pas de commande ARC à rattacher. La recherche
@@ -1374,7 +1396,9 @@ async function createStop() {
   const affaire           = document.getElementById('ns-affaire').value.trim();
   const societe_livraison = document.getElementById('ns-type').value;
   const tournee           = document.getElementById('ns-tournee').value;
-  const vehicule          = document.getElementById('ns-vehicule').value;
+  // Le véhicule ne concerne qu'une livraison ATRIAL (champ grisé sinon)
+  const vehicule          = societe_livraison === 'ATRIAL' ? document.getElementById('ns-vehicule').value : null;
+  const commentaire       = document.getElementById('ns-commentaire').value.trim();
   const lieu_livraison    = lireRadio('ns-lieu', 'CHANTIER');
   const type_produit      = document.getElementById('ns-type-produit').value || null;
   const reference_client  = document.getElementById('ns-reference-client').value.trim() || null;
@@ -1394,7 +1418,7 @@ async function createStop() {
     errEl.style.display = 'block';
     return;
   }
-  if (!vehicule) {
+  if (societe_livraison === 'ATRIAL' && !vehicule) {
     errEl.textContent = 'Le véhicule est obligatoire.';
     errEl.style.display = 'block';
     return;
@@ -1419,6 +1443,7 @@ async function createStop() {
         date_tournee,
         arc_reference:    document.getElementById('ns-arc-reference').value || null,
         sav:              document.getElementById('ns-sav').checked,
+        commentaire:      commentaire || null,
       })
     });
 

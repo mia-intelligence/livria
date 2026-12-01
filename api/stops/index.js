@@ -427,7 +427,14 @@ module.exports = async function handler(req, res) {
       reference_client,
       arc_reference,
       sav,
+      commentaire,
     } = req.body;
+
+    // Commentaire libre de l'ADV (ce que l'on livre, précisions de facturation)
+    const commentaireAdv = ['ADV', 'ADMIN'].includes(role) ? String(commentaire == null ? '' : commentaire).trim() : '';
+    if (commentaireAdv.length > 500) {
+      return res.status(400).json({ error: 'Commentaire trop long (500 caractères au plus)' });
+    }
 
     // Livraison SAV : ajout pour un client, sans commande ARC (facture
     // Prodevis), hors suivi d'affaires. Décision ADV / admin.
@@ -501,6 +508,8 @@ module.exports = async function handler(req, res) {
         // Envoyé seulement s'il est coché : la création ordinaire ne dépend
         // pas de la colonne (migration 20261118_stop_sav.sql).
         ...(estSav ? { sav: true } : {}),
+        // Idem : envoyé seulement s'il est rempli (migration 20261201_commentaire_adv.sql)
+        ...(commentaireAdv ? { commentaire_adv: commentaireAdv } : {}),
       })
       .select('*, stop_photos(id, photo_url, type, created_at)')
       .single();
