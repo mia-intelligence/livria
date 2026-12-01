@@ -20,6 +20,12 @@
   --rouge: #e5534b;
   --rouge-fond: #3a1d1d;
   --gris-bande: #5c6b6b;
+  /* Couleur de chaque type de sortie (planning mural). Jamais de vert ni de rouge :
+     ils sont réservés à l'état (prête, retard). */
+  --mode-pl: #8fe0e0;      /* livraison ATRIAL poids lourd : turquoise Atrial */
+  --mode-vl: #8ab8ff;      /* livraison ATRIAL véhicule léger : bleu ciel */
+  --mode-trans: #f5b657;   /* transporteur : ambre (comme la console ADV) */
+  --mode-enlev: #c9d6d6;   /* enlèvement client : gris clair */
 }
 
 * { box-sizing: border-box; }
@@ -213,7 +219,13 @@ body.mural { overflow: hidden; height: 100vh; min-height: 0; display: block; }
 .mu-carte.realisee { border-left-color: var(--gris-bande); opacity: .5; }
 .mu-carte.reste { line-height: 1.15; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; color: #ffd08a; border-left-color: #ffb86b; text-align: center; }
 .mu-c1 { height: 18px; line-height: 18px; display: flex; align-items: center; gap: 4px; min-width: 0; }
-.mu-c1 .vl { flex: none; font-size: 10px; font-weight: 800; border: 1px solid #8fa3a3; border-radius: 3px; padding: 0 3px; }
+.mu-c1 .mode { flex: none; height: 14px; line-height: 14px; font-size: 10px; font-weight: 800; background: var(--mode-pl); color: var(--fond); border-radius: 3px; padding: 0 3px; }
+.mu-carte.m-vl .mode { background: var(--mode-vl); }
+.mu-carte.m-vl .client { color: var(--mode-vl); }
+.mu-carte.m-trans .client { color: var(--mode-trans); }
+.mu-carte.m-enlev .client { color: var(--mode-enlev); }
+.mu-bloc.b-trans .mu-bloc-haut span { color: var(--mode-trans); }
+.mu-bloc.b-enlev .mu-bloc-haut span { color: var(--mode-enlev); }
 .mu-c1 .client { font-family: Manrope, Inter, sans-serif; font-size: 15px; font-weight: 800; color: var(--turquoise-clair); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .mu-c1 .chantier { font-size: 12px; color: #b9caca; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 10 0; }
 .mu-c2 { height: 16px; line-height: 16px; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -225,6 +237,7 @@ body.mural { overflow: hidden; height: 100vh; min-height: 0; display: block; }
 .mu-pied { height: 24px; flex: none; display: flex; align-items: center; gap: 20px; font-size: 13px; color: var(--texte-2); white-space: nowrap; overflow: hidden; }
 .mu-pied .rep { display: flex; align-items: center; gap: 6px; }
 .mu-pied .rep i { width: 5px; height: 16px; }
+.mu-pied .rep i.mode { width: 12px; height: 12px; border-radius: 3px; }
 
 /* En-tête du mural : liens « Vue semaine » et « Console » */
 .mu-nav .so-btn { padding: 0 12px; white-space: nowrap; }

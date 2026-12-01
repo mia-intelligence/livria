@@ -115,9 +115,9 @@
   // Règle : deux colonnes égales tant que tout tient ; sinon trois, puis quatre.
   // Au-delà, le surplus est tronqué et annoncé (« + n sorties non affichées »).
   function repartir(atrial, trans, enlev, h) {
-    const blocs = [['LIVRAISONS ATRIAL', atrial], ['TRANSPORTEUR', trans], ['ENLÈVEMENT CLIENT', enlev]]
+    const blocs = [['LIVRAISONS ATRIAL', atrial, 'atrial'], ['TRANSPORTEUR', trans, 'trans'], ['ENLÈVEMENT CLIENT', enlev, 'enlev']]
       .filter(([, cartes], i) => i === 0 || cartes.length)      // ATRIAL toujours affiché, même vide
-      .map(([titre, cartes]) => ({ titre, cartes }));
+      .map(([titre, cartes, type]) => ({ titre, cartes, type }));
     const dispo = capacite(h, blocs.length);
     // Un bloc vide occupe une ligne (« Aucune livraison ATRIAL »)
     const lignes = (b, cols) => Math.max(1, Math.ceil(b.cartes.length / cols));
@@ -145,14 +145,16 @@
   }
 
   function carte(s) {
-    const cl = ['mu-carte'];
+    // Couleur du type de sortie (nom du client et pastille) : voir --mode-* dans sorties.css.
+    // La bande de gauche reste réservée à l'état (prête, retard, réalisée).
+    const cl = ['mu-carte', 'm-' + String(s.mode || '').toLowerCase()];
     if (s.realisee) cl.push('realisee'); else if (s.retard) cl.push('retard'); else if (s.prete_au_depart) cl.push('prete');
     const qte = FAMILLES.filter(([c]) => s[c]).map(([c, lib]) => s[c] + ' ' + lib).join(' · ') || 'Contenu non détaillé';
     const cp = s.production === 'FINI' ? 'ok' : '';
     const cs = s.sortie === 'PRETE' ? 'ok' : (s.sortie === 'EN_LIVRAISON' ? 'cours' : '');
     return '<div class="' + cl.join(' ') + '" data-cle="' + esc(s.cle) + '" role="button" tabindex="0" aria-label="Ouvrir la fiche '
       + esc(s.numero) + ', ' + esc(s.client) + '">'
-      + '<span class="mu-c1">' + (s.mode === 'VL' ? '<span class="vl">VL</span>' : '')
+      + '<span class="mu-c1">' + (s.mode === 'PL' || s.mode === 'VL' ? '<span class="mode">' + s.mode + '</span>' : '')
       + '<span class="client">' + esc(s.client || 'Client non renseigné') + '</span><span class="chantier">' + esc(s.chantier) + '</span></span>'
       + '<span class="mu-c2">' + esc(qte) + '</span>'
       + '<span class="mu-c3"><span class="statuts"><span class="' + cp + '">' + (PROD[s.production] || esc(s.production)) + '</span>'
@@ -169,7 +171,7 @@
       cartes = cartes.slice(0, place - 1);
       cartes.push('<div class="mu-carte reste">+ ' + cachees + ' sorties non affichées</div>');
     }
-    return '<div class="mu-bloc"><div class="mu-bloc-haut"><span>' + b.titre + '</span><b>' + b.cartes.length + '</b></div>'
+    return '<div class="mu-bloc b-' + b.type + '"><div class="mu-bloc-haut"><span>' + b.titre + '</span><b>' + b.cartes.length + '</b></div>'
       + (cartes.length
           ? '<div class="mu-cartes" style="grid-template-columns:repeat(' + b.cols + ',minmax(0,1fr))">' + cartes.join('') + '</div>'
           : '<span class="mu-vide">Aucune livraison ATRIAL</span>')
