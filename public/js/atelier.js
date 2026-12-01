@@ -22,7 +22,7 @@
   const RECUL_MAX = 26, AVANCE_MAX = 52;
   // Largeur d'une semaine : proportionnelle au nombre de colonnes d'étiquettes dont
   // elle a besoin. Hauteurs en pixels, identiques à sorties.css.
-  const HAUT_ZONE = 898, HAUT_TITRE_BLOC = 39, HAUT_CLIENT = 29, HAUT_CARTE = 57, MARGE = 1.12;
+  const HAUT_ZONE = 898, HAUT_TITRE_BLOC = 39, HAUT_CLIENT = 27, HAUT_CARTE = 45, MARGE = 1.12;
   // Colonnes d'étiquettes dans une semaine : une tant que tout tient, puis davantage
   // tant que les étiquettes gardent cette largeur minimale
   const LARGEUR_MIN_CARTE = 172;
@@ -73,7 +73,7 @@
       const ven = new Date(debut); ven.setDate(debut.getDate() + 4);
       return {
         cle: 's' + rang, rang, lundi: debut,
-        tag: rang === 0 ? 'CETTE SEMAINE' : (rang > 0 ? 'S+' + rang : 'S' + rang),
+        tag: rang === 0 ? 'EN COURS' : (rang > 0 ? 'S+' + rang : 'S' + rang),
         titre: 'Semaine ' + numeroSemaine(debut),
         sous: 'du ' + debut.getDate() + ' ' + MOIS_COURTS[debut.getMonth()] + ' au ' + ven.getDate() + ' ' + MOIS_COURTS[ven.getMonth()],
         // La semaine en cours reprend aussi ce qui aurait dû sortir avant (retard)
@@ -133,19 +133,26 @@
       || String(a.chantier).localeCompare(String(b.chantier), 'fr'));
   }
 
-  function carte(a) {
+  // Étiquette compacte, sur deux lignes : le chantier, puis les quantités et la date
+  // de sortie. avecClient : le client n'a qu'une affaire dans ce bloc, son nom est
+  // alors écrit sur l'étiquette elle-même (pas de ligne de titre à part).
+  function carte(a, avecClient) {
     const cl = ['mu-carte', 'at', 's-' + a.statut.toLowerCase()];
     if (a.retard) cl.push('retard');
     const qte = FAMILLES.filter(([c]) => a[c]).map(([c, lib]) => a[c] + ' ' + lib).join(' · ') || 'Contenu non détaillé';
+    const sortie = a.date ? jourCourt(depuisIso(a.date)) : 'sans date';
     return '<div class="' + cl.join(' ') + '">'
       // Sur l'écran d'un atelier, la pastille ALU / PVC serait redondante avec le titre
       + '<span class="mu-c1">' + (a.gamme && (!gamme || a.gamme !== gamme) ? '<span class="gamme">' + a.gamme + '</span>' : '')
+      + (avecClient ? '<span class="nom">' + esc(a.client || 'Client non renseigné') + '</span>' : '')
       + '<span class="chantier">' + esc(a.chantier || a.numero || 'Sans référence') + '</span></span>'
-      + '<span class="mu-c2">' + esc(qte) + '</span>'
-      + '<span class="mu-c3"><span class="statuts sortie">' + (a.date ? 'Sortie ' + jourCourt(depuisIso(a.date)) : 'Sans date de sortie') + '</span>'
-      + (a.retard ? '<span class="ret">RETARD</span>' : '') + '</span></div>';
+      + '<span class="mu-c3"><span class="qte">' + esc(qte) + '</span>'
+      + '<span class="' + (a.retard ? 'ret' : 'sortie') + '">' + (a.retard ? 'RETARD · ' : '') + sortie + '</span></span></div>';
   }
 
+  // Lecture par client, comme le planning des sorties : un client qui a plusieurs
+  // affaires dans le bloc voit son nom écrit une seule fois, ses affaires dessous.
+  // Un client qui n'en a qu'une tient sur une seule étiquette.
   function groupes(liste) {
     const parClient = [];
     for (const a of liste) {
@@ -153,8 +160,10 @@
       const dernier = parClient[parClient.length - 1];
       if (dernier && dernier.nom === nom) dernier.affaires.push(a); else parClient.push({ nom, affaires: [a] });
     }
-    return parClient.map(g => '<div class="mu-groupe"><div class="mu-client"><span>' + esc(g.nom) + '</span>'
-      + (g.affaires.length > 1 ? '<b>' + g.affaires.length + '</b>' : '') + '</div>' + g.affaires.map(carte).join('') + '</div>').join('');
+    return parClient.map(g => g.affaires.length === 1
+      ? '<div class="mu-groupe seul">' + carte(g.affaires[0], true) + '</div>'
+      : '<div class="mu-groupe"><div class="mu-client"><span>' + esc(g.nom) + '</span><b>' + g.affaires.length + '</b></div>'
+        + g.affaires.map(a => carte(a, false)).join('') + '</div>').join('');
   }
 
   // Résumé de ce qui vient après les semaines détaillées : une ligne par semaine
@@ -203,12 +212,15 @@
     // Une semaine chargée prend plus de largeur qu'une semaine légère
     const poids = contenus.map(l => {
       const blocs = new Set(l.map(a => a.statut)).size;
-      const clients = new Set(l.map(a => a.statut + '|' + a.client)).size;
-      const hauteur = blocs * HAUT_TITRE_BLOC + clients * HAUT_CLIENT + l.length * HAUT_CARTE;
+      // Seuls les clients qui ont plusieurs affaires dans un bloc ont une ligne de titre
+      const parClient = {};
+      for (const a of l) parClient[a.statut + '|' + a.client] = (parClient[a.statut + '|' + a.client] || 0) + 1;
+      const titres = Object.values(parClient).filter(n => n > 1).length;
+      const hauteur = blocs * HAUT_TITRE_BLOC + titres * HAUT_CLIENT + l.length * HAUT_CARTE;
       return Math.max(1, Math.ceil(hauteur * MARGE / HAUT_ZONE));
     });
-    // 290 px au moins : en dessous, le titre de la semaine ne tient plus
-    zone.style.gridTemplateColumns = poids.map(p => 'minmax(290px, ' + p + 'fr)').join(' ') + ' 250px';
+    // 340 px au moins : en dessous, le titre de la semaine ne tient plus
+    zone.style.gridTemplateColumns = poids.map(p => 'minmax(340px, ' + p + 'fr)').join(' ') + ' 250px';
 
     zone.innerHTML = cols.map((c, i) => {
       const dans = contenus[i];
