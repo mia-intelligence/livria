@@ -1,5 +1,7 @@
 /* ── LIVRIAL — Planning atelier (bêta) : affichage mural ──────────────────────
-   Page /atelier. Écran 1920 × 1080, lecture seule, rafraîchie chaque minute.
+   Pages /atelier (tous les ateliers), /atelier/alu et /atelier/pvc : un écran
+   par atelier, chacun ouvert directement sur le sien. Écran 1920 × 1080,
+   lecture seule, rafraîchi chaque minute.
    Ce que l'atelier a devant lui : les affaires en fabrication, planifiées, en
    appro et en attente, rangées par semaine de SORTIE prévue (la semaine de
    fabrication n'est pas transmise par le suivi d'affaires). Lecture par client
@@ -23,7 +25,9 @@
   const BLOCS = [['FAB', 'EN FABRICATION', 'fab'], ['PLANIFIE', 'PLANIFIÉES', 'planifie'], ['APPRO', 'EN APPRO', 'appro'], ['ATTENTE', 'EN ATTENTE', 'attente']];
   const FAMILLES = [['alu', 'ALU'], ['pvc', 'PVC'], ['autres', 'AUT'], ['vr', 'VR']];
 
-  let gamme = '';       // '' = tous les ateliers, sinon 'ALU' ou 'PVC'
+  // Atelier affiché, lu dans l'adresse : '' = tous, sinon 'ALU' ou 'PVC'
+  const ADRESSES = { '': '/atelier', ALU: '/atelier/alu', PVC: '/atelier/pvc' };
+  let gamme = (/\/atelier\/(alu|pvc)\/?$/i.exec(window.location.pathname) || ['', ''])[1].toUpperCase();
   let donnees = null;   // dernière réponse correcte de l'API
   let majOk = null;     // heure de la dernière mise à jour réussie
   const defilement = new Map();   // colonne → { pos, pause }
@@ -141,6 +145,8 @@
 
   function afficher() {
     document.querySelectorAll('.at-filtre button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.gamme === gamme)));
+    $('titre').textContent = 'PLANNING ATELIER' + (gamme ? ' ' + gamme : '');
+    document.title = 'LIVRIAL — Planning atelier' + (gamme ? ' ' + gamme : '') + ' (bêta)';
     const zone = $('jours');
     if (!donnees) { zone.innerHTML = ''; return; }
 
@@ -216,6 +222,8 @@
       const b = e.target.closest('button[data-gamme]');
       if (!b) return;
       gamme = b.dataset.gamme;
+      // L'adresse suit l'atelier choisi : on peut l'enregistrer en favori sur chaque écran
+      window.history.replaceState(null, '', ADRESSES[gamme]);
       defilement.clear();
       afficher();
     });
