@@ -73,7 +73,11 @@
         + '<button type="button" class="so-btn fleche" id="fiche-fermer" aria-label="Fermer la fiche">×</button></div>'
 
         + '<section class="bloc"><h3>SORTIE</h3>'
-        + '<div class="so-champ">Date de sortie prévue<b>' + esc(dateLongue(s.date)) + '</b></div>'
+        + (s.realisee
+            ? '<div class="so-champ">Date de sortie<b>' + esc(dateLongue(s.date)) + '</b></div>'
+              + (s.date_prevue && s.date_prevue !== s.date
+                  ? '<span class="so-note">Prévue le ' + esc(dateLongue(s.date_prevue)) + '.</span>' : '')
+            : '<div class="so-champ">Date de sortie prévue<b>' + esc(dateLongue(s.date)) + '</b></div>')
         + '<div class="so-champ">Mode de sortie<b>' + (MODES[s.mode] || esc(s.mode)) + '</b></div>'
         + '<div id="fiche-mode">' + (s.source === 'arc'
             ? '<span class="so-note">Fabrication non terminée : le mode de sortie se modifie dans le suivi d’affaires.</span>' : '')
