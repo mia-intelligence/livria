@@ -152,7 +152,7 @@
     const cl = ['mu-carte', 'm-' + String(s.mode || '').toLowerCase()];
     if (s.realisee) cl.push('realisee'); else if (s.retard) cl.push('retard'); else if (s.prete_au_depart) cl.push('prete');
     if (s.paiement_attente) cl.push('paiement');
-    const qte = FAMILLES.filter(([c]) => s[c]).map(([c, lib]) => s[c] + ' ' + lib).join(' · ') || 'Contenu non détaillé';
+    const qte = FAMILLES.filter(([c]) => s[c]).map(([c, lib]) => s[c] + ' ' + lib).join(' · ') || s.description || 'Contenu non détaillé';
     const cp = s.production === 'FINI' ? 'ok' : '';
     const cs = s.sortie === 'PRETE' ? 'ok' : (s.sortie === 'EN_LIVRAISON' ? 'cours' : '');
     return '<div class="' + cl.join(' ') + '" data-cle="' + esc(s.cle) + '" role="button" tabindex="0" aria-label="Ouvrir la fiche '

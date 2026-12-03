@@ -174,7 +174,7 @@
     const classes = ['so-carte'];
     if (s.realisee) classes.push('realisee'); else if (s.retard) classes.push('retard'); else if (s.prete_au_depart) classes.push('prete');
     if (s.cle === fiche.ouverte()) classes.push('ouverte');
-    const contenu = s.contenu.length ? s.contenu.map(c => c.qte + ' ' + c.code).join(' · ') : 'Contenu non détaillé';
+    const contenu = s.contenu.length ? s.contenu.map(c => c.qte + ' ' + c.code).join(' · ') : (s.description || 'Contenu non détaillé');
     return '<button type="button" class="' + classes.join(' ') + '" data-cle="' + esc(s.cle) + '" aria-label="Ouvrir la fiche ' + esc(s.numero) + ', ' + esc(s.chantier) + '">'
       + '<span class="so-l1"><span class="so-chantier">' + esc(s.chantier || s.numero) + '</span><span class="so-num">' + esc(s.numero) + '</span></span>'
       + '<span class="so-contenu">' + esc(contenu) + '</span>'
