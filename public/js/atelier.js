@@ -1,43 +1,39 @@
 /* ── LIVRIAL — Planning atelier (bêta) : affichage mural ──────────────────────
-   Pages /atelier (tous les ateliers), /atelier/alu et /atelier/pvc : un écran
-   par atelier, chacun ouvert directement sur le sien. Écran 1920 × 1080,
-   lecture seule, rafraîchi chaque minute. Trois semaines détaillées, à partir de
-   la semaine en cours ou d'un jour choisi au calendrier ; la suite est résumée
-   dans une colonne étroite, semaine par semaine.
-   Ce que l'atelier a devant lui : les affaires en fabrication, planifiées, en
-   appro et en attente, rangées par semaine de SORTIE prévue (la semaine de
-   fabrication n'est pas transmise par le suivi d'affaires). Lecture par client
-   puis par chantier, comme le planning des sorties.
+   Pages /atelier (les deux ateliers sur le même écran), /atelier/alu et
+   /atelier/pvc (un écran par atelier). Écran 1920 × 1080, lecture seule,
+   rafraîchi chaque minute.
+   Ce que l'atelier fabrique : uniquement les affaires « en fabrication »,
+   rangées par JOUR de sortie prévue (le jour de fabrication n'est pas transmis
+   par le suivi d'affaires), puis par client, puis par chantier.
+   Une bande par atelier ; dans chaque bande : ce qui aurait déjà dû sortir,
+   cinq jours ouvrés, puis la suite.
+   Les affaires planifiées, en appro ou en attente sont sur le planning
+   production (production.js).
    Données : /api/stops?atelier=1 (ADV et ADMIN). */
 
 (function () {
   'use strict';
 
   const RAFRAICHISSEMENT_MS = 60000;
+  const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
   const JOURS_COURTS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
   const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-  // Semaines détaillées ; la suite est résumée dans une colonne étroite
-  const NB_SEMAINES = 3;
-  // Navigation au calendrier, en semaines autour de la semaine en cours
-  const RECUL_MAX = 26, AVANCE_MAX = 52;
-  // Largeur d'une semaine : proportionnelle au nombre de colonnes d'étiquettes dont
-  // elle a besoin. Hauteurs en pixels, identiques à sorties.css.
-  const HAUT_ZONE = 898, HAUT_TITRE_BLOC = 39, HAUT_CLIENT = 27, HAUT_CARTE = 45, MARGE = 1.12;
-  // Colonnes d'étiquettes dans une semaine : une tant que tout tient, puis davantage
+  const NB_JOURS = 5;                    // jours ouvrés détaillés
+  const RECUL_MAX = 20, AVANCE_MAX = 60; // navigation, en jours ouvrés autour d'aujourd'hui
+  const STATUT_FABRICATION = 'FAB';
+  // Colonnes d'étiquettes dans un jour : une tant que tout tient, puis davantage
   // tant que les étiquettes gardent cette largeur minimale
   const LARGEUR_MIN_CARTE = 172;
-  const NB_SEMAINES_RESUME = 9;   // lignes du résumé « Ensuite »
-  // Défilement lent d'une semaine qui déborde même sur trois colonnes
+  // Défilement lent d'un jour qui déborde
   const DEFILE_PAS_MS = 50, DEFILE_PX_PAR_S = 14, DEFILE_PAUSE_MS = 5000;
 
-  // Blocs d'une semaine, dans l'ordre de lecture
-  const BLOCS = [['FAB', 'EN FABRICATION', 'fab'], ['PLANIFIE', 'PLANIFIÉES', 'planifie'], ['APPRO', 'EN APPRO', 'appro'], ['ATTENTE', 'EN ATTENTE', 'attente']];
+  const ATELIERS = ['ALU', 'PVC'];
   const FAMILLES = [['alu', 'ALU'], ['pvc', 'PVC'], ['autres', 'AUT'], ['vr', 'VR'], ['vit', 'VIT']];
 
-  // Atelier affiché, lu dans l'adresse : '' = tous, sinon 'ALU' ou 'PVC'
+  // Atelier affiché, lu dans l'adresse : '' = les deux, sinon 'ALU' ou 'PVC'
   const ADRESSES = { '': '/atelier', ALU: '/atelier/alu', PVC: '/atelier/pvc' };
   let gamme = (/\/atelier\/(alu|pvc)\/?$/i.exec(window.location.pathname) || ['', ''])[1].toUpperCase();
-  let decalage = 0;     // première semaine affichée, en semaines par rapport à la semaine en cours
+  let decalage = 0;     // premier jour affiché, en jours ouvrés par rapport à aujourd'hui
   let donnees = null;   // dernière réponse correcte de l'API
   let majOk = null;     // heure de la dernière mise à jour réussie
   const defilement = new Map();   // colonne → { pos, pause }
@@ -48,42 +44,22 @@
   const iso = d => d.getFullYear() + '-' + deux(d.getMonth() + 1) + '-' + deux(d.getDate());
   const heure = d => deux(d.getHours()) + ':' + deux(d.getMinutes());
   const depuisIso = v => new Date(v + 'T12:00:00');
-
-  // Lundi de la semaine d'une date
-  function lundi(d) {
-    const r = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
-    r.setDate(r.getDate() - ((r.getDay() + 6) % 7));
-    return r;
-  }
-  // Numéro de semaine ISO
-  function numeroSemaine(d) {
-    const j = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-    j.setUTCDate(j.getUTCDate() + 4 - (j.getUTCDay() || 7));
-    return Math.ceil(((j - Date.UTC(j.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
-  }
+  const ouvre = d => d.getDay() !== 0 && d.getDay() !== 6;
   const jourCourt = d => JOURS_COURTS[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS_COURTS[d.getMonth()];
 
-  // Les semaines détaillées : { cle, rang, lundi, titre, sous, debut, fin } (bornes AAAA-MM-JJ incluses)
-  function semaines(aujourdhui) {
-    const l0 = lundi(depuisIso(aujourdhui));
-    return Array.from({ length: NB_SEMAINES }, (_, i) => {
-      const rang = decalage + i;
-      const debut = new Date(l0); debut.setDate(l0.getDate() + 7 * rang);
-      const fin = new Date(debut); fin.setDate(debut.getDate() + 6);
-      const ven = new Date(debut); ven.setDate(debut.getDate() + 4);
-      return {
-        cle: 's' + rang, rang, lundi: debut,
-        tag: rang === 0 ? 'EN COURS' : (rang > 0 ? 'S+' + rang : 'S' + rang),
-        titre: 'Semaine ' + numeroSemaine(debut),
-        sous: 'du ' + debut.getDate() + ' ' + MOIS_COURTS[debut.getMonth()] + ' au ' + ven.getDate() + ' ' + MOIS_COURTS[ven.getMonth()],
-        // La semaine en cours reprend aussi ce qui aurait dû sortir avant (retard)
-        debut: rang === 0 ? '0000-00-00' : iso(debut), fin: iso(fin),
-      };
-    });
-  }
-  // Écart en semaines entre la semaine en cours et celle d'une date
-  function ecartSemaines(aujourdhui, cible) {
-    return Math.round((lundi(cible) - lundi(depuisIso(aujourdhui))) / (7 * 86400000));
+  // Les jours ouvrés affichés : { iso, date, auj }. Le premier est aujourd'hui
+  // (ou le lundi suivant un week-end), décalé de « decalage » jours ouvrés.
+  function joursAffiches(aujourdhui) {
+    const d = depuisIso(aujourdhui);
+    while (!ouvre(d)) d.setDate(d.getDate() + 1);
+    const pas = decalage < 0 ? -1 : 1;
+    for (let reste = Math.abs(decalage); reste > 0;) { d.setDate(d.getDate() + pas); if (ouvre(d)) reste--; }
+    const jours = [];
+    while (jours.length < NB_JOURS) {
+      if (ouvre(d)) jours.push({ iso: iso(d), date: new Date(d), auj: iso(d) === aujourdhui });
+      d.setDate(d.getDate() + 1);
+    }
+    return jours;
   }
 
   // ── Mise à l'échelle : la scène 1920 × 1080 remplit l'écran ───────────────
@@ -125,70 +101,82 @@
   }
 
   // ── Rendu ─────────────────────────────────────────────────────────────────
-  // Par client, puis par date de sortie (la plus proche d'abord), puis par chantier.
+  // Par jour de sortie (le plus proche d'abord), puis par client, puis par chantier.
   function trier(liste) {
     return liste.slice().sort((a, b) =>
-      String(a.client).localeCompare(String(b.client), 'fr')
-      || String(a.date || '9999').localeCompare(String(b.date || '9999'))
-      || String(a.chantier).localeCompare(String(b.chantier), 'fr'));
+      String(a.date || '9999').localeCompare(String(b.date || '9999'))
+      || String(a.client).localeCompare(String(b.client), 'fr')
+      || String(a.chantier).localeCompare(String(b.chantier), 'fr')
+      || String(a.numero).localeCompare(String(b.numero), 'fr'));
   }
 
-  // Étiquette compacte, sur deux lignes : le chantier, puis les quantités et la date
-  // de sortie. avecClient : le client n'a qu'une affaire dans ce bloc, son nom est
-  // alors écrit sur l'étiquette elle-même (pas de ligne de titre à part).
-  function carte(a, avecClient) {
-    const cl = ['mu-carte', 'at', 's-' + a.statut.toLowerCase()];
+  // Étiquette compacte, sur deux lignes : le chantier, puis les quantités.
+  //   atelier     bande dans laquelle l'étiquette est affichée (ALU ou PVC)
+  //   avecClient  le client n'a qu'une affaire ce jour-là : son nom est sur l'étiquette
+  //   avecDate    colonnes « avant » et « ensuite » : le jour de sortie est rappelé
+  function carte(a, atelier, avecClient, avecDate) {
+    const cl = ['mu-carte', 'at', 's-fab'];
     if (a.retard) cl.push('retard');
     const qte = FAMILLES.filter(([c]) => a[c]).map(([c, lib]) => a[c] + ' ' + lib).join(' · ') || 'Contenu non détaillé';
     const sortie = a.date ? jourCourt(depuisIso(a.date)) : 'sans date';
     return '<div class="' + cl.join(' ') + '">'
-      // Sur l'écran d'un atelier, la pastille ALU / PVC serait redondante avec le titre
-      + '<span class="mu-c1">' + (a.gamme && (!gamme || a.gamme !== gamme) ? '<span class="gamme">' + a.gamme + '</span>' : '')
+      // La pastille ne sert qu'aux affaires qui ne sont pas propres à cet atelier (mixtes)
+      + '<span class="mu-c1">' + (a.gamme && a.gamme !== atelier ? '<span class="gamme">' + esc(a.gamme) + '</span>' : '')
       + (avecClient ? '<span class="nom">' + esc(a.client || 'Client non renseigné') + '</span>' : '')
       + '<span class="chantier">' + esc(a.chantier || a.numero || 'Sans référence') + '</span></span>'
       + '<span class="mu-c3"><span class="qte">' + esc(qte) + '</span>'
-      + '<span class="' + (a.retard ? 'ret' : 'sortie') + '">' + (a.retard ? 'RETARD · ' : '') + sortie + '</span></span></div>';
+      + (avecDate ? '<span class="' + (a.retard ? 'ret' : 'sortie') + '">' + sortie + '</span>'
+          : (a.retard ? '<span class="ret">RETARD</span>' : ''))
+      + '</span></div>';
   }
 
-  // Lecture par client, comme le planning des sorties : un client qui a plusieurs
-  // affaires dans le bloc voit son nom écrit une seule fois, ses affaires dessous.
-  // Un client qui n'en a qu'une tient sur une seule étiquette.
-  function groupes(liste) {
+  // Un client qui a plusieurs affaires le même jour voit son nom écrit une seule
+  // fois, ses affaires dessous. Un client qui n'en a qu'une tient sur une étiquette.
+  function groupes(liste, atelier, avecDate) {
     const parClient = [];
     for (const a of liste) {
       const nom = a.client || 'Client non renseigné';
       const dernier = parClient[parClient.length - 1];
-      if (dernier && dernier.nom === nom) dernier.affaires.push(a); else parClient.push({ nom, affaires: [a] });
+      if (dernier && dernier.nom === nom && dernier.date === a.date) dernier.affaires.push(a);
+      else parClient.push({ nom, date: a.date, affaires: [a] });
     }
     return parClient.map(g => g.affaires.length === 1
-      ? '<div class="mu-groupe seul">' + carte(g.affaires[0], true) + '</div>'
+      ? '<div class="mu-groupe seul">' + carte(g.affaires[0], atelier, true, avecDate) + '</div>'
       : '<div class="mu-groupe"><div class="mu-client"><span>' + esc(g.nom) + '</span><b>' + g.affaires.length + '</b></div>'
-        + g.affaires.map(a => carte(a, false)).join('') + '</div>').join('');
+        + g.affaires.map(a => carte(a, atelier, false, avecDate)).join('') + '</div>').join('');
   }
 
-  // Résumé de ce qui vient après les semaines détaillées : une ligne par semaine
-  // (un clic l'affiche en détail), puis les affaires sans date.
-  function resume(affaires, apres, aujourdhui) {
-    const suite = affaires.filter(a => !a.date || a.date > apres);
-    const parSemaine = new Map();
-    for (const a of suite.filter(x => x.date)) {
-      const r = ecartSemaines(aujourdhui, depuisIso(a.date));
-      parSemaine.set(r, (parSemaine.get(r) || 0) + 1);
-    }
-    const rangs = [...parSemaine.keys()].sort((x, y) => x - y);
-    const l0 = lundi(depuisIso(aujourdhui));
-    const ligne = r => { const d = new Date(l0); d.setDate(l0.getDate() + 7 * r);
-      return '<button type="button" class="at-ligne" data-rang="' + r + '"><span>S' + numeroSemaine(d) + '</span><small>' + d.getDate() + ' ' + MOIS_COURTS[d.getMonth()] + '</small><b>' + parSemaine.get(r) + '</b></button>'; };
-    const cachees = rangs.slice(NB_SEMAINES_RESUME);
-    const sansDate = suite.filter(a => !a.date).length;
-    const nb = s => suite.filter(a => a.statut === s).length;
-    return '<section class="mu-jour at-resume"><div class="mu-jour-haut"><span class="tag">ENSUITE</span><span class="nb">' + suite.length + '</span></div>'
-      + '<div class="mu-totaux">' + (suite.length > 1 ? 'affaires' : 'affaire') + ' après ces semaines</div>'
-      + '<div class="at-statuts">' + BLOCS.map(([s, titre, type]) => nb(s) ? '<span class="t-' + type + '"><b>' + nb(s) + '</b>' + titre.toLowerCase() + '</span>' : '').join('') + '</div>'
-      + '<div class="at-lignes">' + rangs.slice(0, NB_SEMAINES_RESUME).map(ligne).join('')
-      + (cachees.length ? '<span class="at-ligne fixe"><span>Au-delà</span><b>' + cachees.reduce((n, r) => n + parSemaine.get(r), 0) + '</b></span>' : '')
-      + (sansDate ? '<span class="at-ligne fixe"><span>Sans date</span><b>' + sansDate + '</b></span>' : '')
-      + '</div><span class="at-aide">Cliquez sur une semaine pour l’afficher</span></section>';
+  // Une colonne (un jour, ou « avant » / « ensuite »)
+  function colonne(cle, classes, tag, titre, liste, atelier, avecDate) {
+    const t = FAMILLES.map(([f]) => liste.reduce((n, a) => n + (a[f] || 0), 0));
+    const totaux = FAMILLES.map(([, lib], i) => t[i] ? t[i] + ' ' + lib : '').filter(Boolean).join(' · ');
+    return '<section class="mu-jour ' + classes + '">'
+      + '<div class="mu-jour-haut">' + (tag ? '<span class="tag">' + tag + '</span>' : '') + '<h2>' + titre + '</h2>'
+      + '<span class="nb">' + liste.length + '</span></div>'
+      + '<div class="mu-totaux">' + (totaux || '&nbsp;') + '</div>'
+      + '<div class="mu-cols" data-jour="' + atelier + '-' + cle + '"><div class="mu-col">'
+      + (liste.length ? '<div class="mu-groupes">' + groupes(liste, atelier, avecDate) + '</div>' : '<span class="mu-vide">Rien à sortir</span>')
+      + '</div></div></section>';
+  }
+
+  // La bande d'un atelier : avant, cinq jours ouvrés, ensuite
+  function bande(atelier, affaires, jours) {
+    // Une affaire mixte ou sans gamme concerne les deux ateliers
+    const liste = trier(affaires.filter(a => a.gamme === atelier || a.gamme === 'MIXTE' || !a.gamme));
+    const premier = jours[0].iso, dernier = jours[jours.length - 1].iso;
+    // Une date de week-end est rangée au jour ouvré qui suit
+    const jourDe = a => (jours.find(j => j.iso >= a.date) || {}).iso;
+    const avant = liste.filter(a => a.date && a.date < premier);
+    const ensuite = liste.filter(a => !a.date || a.date > dernier);
+    return '<section class="fa-bande" aria-label="Atelier ' + atelier + '">'
+      + '<div class="fa-nom"><span>' + atelier + '</span><b>' + liste.length + '</b><small>en fab.</small></div>'
+      + '<div class="mu-jours">'
+      + colonne('avant', 'avant', decalage === 0 ? 'RETARD' : 'AVANT', decalage === 0 ? 'À sortir' : 'Avant le ' + jours[0].date.getDate(), avant, atelier, true)
+      + jours.map(j => colonne(j.iso, j.auj ? 'aujourdhui' : '', j.auj ? 'AUJ.' : '',
+          JOURS[j.date.getDay()] + ' ' + j.date.getDate(),
+          liste.filter(a => a.date && a.date >= premier && a.date <= dernier && jourDe(a) === j.iso), atelier, false)).join('')
+      + colonne('ensuite', '', '', 'Ensuite', ensuite, atelier, true)
+      + '</div></section>';
   }
 
   function afficher() {
@@ -197,58 +185,27 @@
     document.title = 'LIVRIAL — Planning atelier' + (gamme ? ' ' + gamme : '') + ' (bêta)';
     $('btn-prec').disabled = decalage <= -RECUL_MAX;
     $('btn-suiv').disabled = decalage >= AVANCE_MAX;
-    $('btn-retour-sem').hidden = decalage === 0;
-    const zone = $('jours');
+    $('btn-auj').disabled = decalage === 0;
+    const zone = $('bandes');
     if (!donnees) { zone.innerHTML = ''; return; }
 
-    // Filtre d'atelier : une affaire mixte ou sans gamme reste visible des deux côtés
-    const affaires = donnees.affaires.filter(a => !gamme || a.gamme === gamme || a.gamme === 'MIXTE' || !a.gamme);
-    const cols = semaines(donnees.aujourdhui);
-    // Le bouton du calendrier rappelle la première semaine affichée
-    $('btn-sem').firstChild.textContent = decalage === 0 ? 'Cette semaine' : 'Semaine ' + numeroSemaine(cols[0].lundi);
-    $('choix-date').value = iso(cols[0].lundi);
-
-    const contenus = cols.map(c => trier(affaires.filter(a => a.date && a.date >= c.debut && a.date <= c.fin)));
-    // Une semaine chargée prend plus de largeur qu'une semaine légère
-    const poids = contenus.map(l => {
-      const blocs = new Set(l.map(a => a.statut)).size;
-      // Seuls les clients qui ont plusieurs affaires dans un bloc ont une ligne de titre
-      const parClient = {};
-      for (const a of l) parClient[a.statut + '|' + a.client] = (parClient[a.statut + '|' + a.client] || 0) + 1;
-      const titres = Object.values(parClient).filter(n => n > 1).length;
-      const hauteur = blocs * HAUT_TITRE_BLOC + titres * HAUT_CLIENT + l.length * HAUT_CARTE;
-      return Math.max(1, Math.ceil(hauteur * MARGE / HAUT_ZONE));
-    });
-    // 340 px au moins : en dessous, le titre de la semaine ne tient plus
-    zone.style.gridTemplateColumns = poids.map(p => 'minmax(340px, ' + p + 'fr)').join(' ') + ' 250px';
-
-    zone.innerHTML = cols.map((c, i) => {
-      const dans = contenus[i];
-      const t = FAMILLES.map(([f]) => dans.reduce((n, a) => n + (a[f] || 0), 0));
-      const blocs = BLOCS.map(([statut, titre, type]) => [titre, type, dans.filter(a => a.statut === statut)]).filter(b => b[2].length);
-      return '<section class="mu-jour' + (c.rang === 0 ? ' aujourdhui' : '') + '">'
-        + '<div class="mu-jour-haut"><span class="tag">' + c.tag + '</span><h2>' + c.titre + '</h2>'
-        + '<span class="nb">' + dans.length + '</span><span class="lib">' + (dans.length > 1 ? 'affaires' : 'affaire') + '</span></div>'
-        + '<div class="mu-totaux">' + c.sous + ' · ' + t[0] + ' ALU · ' + t[1] + ' PVC · ' + t[2] + ' autres · ' + t[3] + ' VR · ' + t[4] + ' VIT</div>'
-        + '<div class="mu-cols" data-jour="' + c.cle + '"><div class="mu-col">'
-        + (blocs.length ? blocs.map(b => '<div class="mu-bloc b-' + b[1] + '"><div class="mu-bloc-haut"><span>' + b[0] + '</span><b>' + b[2].length + '</b></div>'
-            + '<div class="mu-groupes">' + groupes(b[2]) + '</div></div>').join('')
-          : '<div class="mu-bloc"><span class="mu-vide">Aucune affaire</span></div>')
-        + '</div></div></section>';
-    }).join('') + resume(affaires, cols[cols.length - 1].fin, donnees.aujourdhui);
+    const affaires = donnees.affaires.filter(a => a.statut === STATUT_FABRICATION);
+    const jours = joursAffiches(donnees.aujourdhui);
+    zone.innerHTML = (gamme ? [gamme] : ATELIERS).map(at => bande(at, affaires, jours)).join('');
     ajusterColonnes();
 
-    const nb = s => affaires.filter(a => a.statut === s).length;
+    const pour = at => affaires.filter(a => a.gamme === at || a.gamme === 'MIXTE' || !a.gamme);
+    const vues = gamme ? pour(gamme) : affaires;
     const k = (v, lib, cl) => '<div class="mu-kpi ' + (cl || '') + '"><b>' + v + '</b><span>' + lib + '</span></div>';
-    $('kpis').innerHTML = k(nb('FAB'), 'en fabrication', 'k-fab') + k(nb('PLANIFIE'), 'planifiées', 'k-planifie')
-      + k(nb('APPRO'), 'en appro', 'k-appro') + k(affaires.filter(a => a.retard).length, 'en retard', 'rouge');
+    $('kpis').innerHTML = k(vues.length, 'en fabrication', 'k-fab')
+      + (gamme ? '' : k(pour('ALU').length, 'ALU') + k(pour('PVC').length, 'PVC'))
+      + k(vues.filter(a => a.retard).length, 'en retard', 'rouge');
   }
 
-  // Après le rendu : chaque semaine gagne des colonnes d'étiquettes tant qu'elle
-  // déborde et que les étiquettes restent assez larges. Si elle déborde encore,
-  // elle défile lentement.
+  // Après le rendu : chaque jour gagne des colonnes d'étiquettes tant qu'il déborde
+  // et que les étiquettes restent assez larges. S'il déborde encore, il défile.
   function ajusterColonnes() {
-    document.querySelectorAll('.mu-jour:not(.at-resume)').forEach(jour => {
+    document.querySelectorAll('.fa-bande .mu-jour').forEach(jour => {
       const zone = jour.querySelector('.mu-cols');
       const max = Math.max(1, Math.floor(zone.clientWidth / LARGEUR_MIN_CARTE));
       let cols = 1;
@@ -256,7 +213,6 @@
       while (cols < max && zone.scrollHeight > zone.clientHeight + 1) jour.style.setProperty('--cols', ++cols);
       const deborde = zone.scrollHeight > zone.clientHeight + 1;
       zone.classList.toggle('defile', deborde);
-      jour.classList.toggle('defile', deborde);
       const etat = defilement.get(zone.dataset.jour);
       if (deborde && etat) zone.scrollTop = etat.pos;
       if (!deborde) defilement.delete(zone.dataset.jour);
@@ -279,7 +235,7 @@
     });
   }
 
-  // Change la première semaine affichée
+  // Change le premier jour affiché
   function allerA(rang) {
     decalage = Math.max(-RECUL_MAX, Math.min(AVANCE_MAX, rang));
     defilement.clear();
@@ -303,24 +259,9 @@
       defilement.clear();
       afficher();
     });
-    // Navigation : flèches semaine par semaine, calendrier, lignes du résumé
     $('btn-prec').addEventListener('click', () => allerA(decalage - 1));
     $('btn-suiv').addEventListener('click', () => allerA(decalage + 1));
-    $('btn-retour-sem').addEventListener('click', () => allerA(0));
-    const choix = $('choix-date');
-    $('btn-sem').addEventListener('click', () => {
-      if (choix.showPicker) { try { choix.showPicker(); return; } catch (e) { /* calendrier indisponible */ } }
-      choix.focus();
-    });
-    // Le jour choisi au calendrier : sa semaine devient la première affichée
-    choix.addEventListener('change', () => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(choix.value) || !donnees) return;
-      allerA(ecartSemaines(donnees.aujourdhui, depuisIso(choix.value)));
-    });
-    $('jours').addEventListener('click', e => {
-      const l = e.target.closest('.at-ligne[data-rang]');
-      if (l) allerA(Number(l.dataset.rang));
-    });
+    $('btn-auj').addEventListener('click', () => allerA(0));
 
     $('btn-plein').addEventListener('click', () => {
       if (document.fullscreenElement) document.exitFullscreen();
