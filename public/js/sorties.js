@@ -24,7 +24,7 @@
   // Avancement (nombre de segments allumés sur 4) et couleur de chaque statut
   const PRODUCTION = { GAGNEE: 1, APPRO: 2, FAB: 3, FINI: 4 };
   const SORTIE     = { NON_PRETE: 0, PREPARATION: 1, PRETE: 2, EN_LIVRAISON: 3, LIVREE: 4, ENLEVEE: 4 };
-  const FAMILLES   = [['alu', 'ALU'], ['pvc', 'PVC'], ['autres', 'AUT.'], ['vr', 'VR']];
+  const FAMILLES   = [['alu', 'ALU'], ['pvc', 'PVC'], ['autres', 'AUT.'], ['vr', 'VR'], ['vit', 'VIT']];
 
   let lundi = null;        // Date du lundi de la semaine affichée
   let donnees = null;      // dernière réponse de l'API
@@ -122,7 +122,7 @@
         + '<div class="so-jour-haut">' + (auj ? '<span class="so-tag">AUJOURD’HUI</span>' : '')
         + '<h2>' + JOURS[i] + ' ' + depuisIso(d).getDate() + '</h2>'
         + '<span class="nb">' + duJour.length + ' <small>' + (duJour.length > 1 ? 'sorties' : 'sortie') + '</small></span></div>'
-        + '<span class="totaux">' + t[0] + ' ALU, ' + t[1] + ' PVC, ' + t[2] + ' autres, ' + t[3] + ' VR</span></div>';
+        + '<span class="totaux">' + t[0] + ' ALU, ' + t[1] + ' PVC, ' + t[2] + ' autres, ' + t[3] + ' VR, ' + t[4] + ' VIT</span></div>';
     }).join('') + '</div>';
 
     // Les trois bandes

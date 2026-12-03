@@ -32,7 +32,7 @@
 
   // Blocs d'une semaine, dans l'ordre de lecture
   const BLOCS = [['FAB', 'EN FABRICATION', 'fab'], ['PLANIFIE', 'PLANIFIÉES', 'planifie'], ['APPRO', 'EN APPRO', 'appro'], ['ATTENTE', 'EN ATTENTE', 'attente']];
-  const FAMILLES = [['alu', 'ALU'], ['pvc', 'PVC'], ['autres', 'AUT'], ['vr', 'VR']];
+  const FAMILLES = [['alu', 'ALU'], ['pvc', 'PVC'], ['autres', 'AUT'], ['vr', 'VR'], ['vit', 'VIT']];
 
   // Atelier affiché, lu dans l'adresse : '' = tous, sinon 'ALU' ou 'PVC'
   const ADRESSES = { '': '/atelier', ALU: '/atelier/alu', PVC: '/atelier/pvc' };
@@ -229,7 +229,7 @@
       return '<section class="mu-jour' + (c.rang === 0 ? ' aujourdhui' : '') + '">'
         + '<div class="mu-jour-haut"><span class="tag">' + c.tag + '</span><h2>' + c.titre + '</h2>'
         + '<span class="nb">' + dans.length + '</span><span class="lib">' + (dans.length > 1 ? 'affaires' : 'affaire') + '</span></div>'
-        + '<div class="mu-totaux">' + c.sous + ' · ' + t[0] + ' ALU · ' + t[1] + ' PVC · ' + t[2] + ' autres · ' + t[3] + ' VR</div>'
+        + '<div class="mu-totaux">' + c.sous + ' · ' + t[0] + ' ALU · ' + t[1] + ' PVC · ' + t[2] + ' autres · ' + t[3] + ' VR · ' + t[4] + ' VIT</div>'
         + '<div class="mu-cols" data-jour="' + c.cle + '"><div class="mu-col">'
         + (blocs.length ? blocs.map(b => '<div class="mu-bloc b-' + b[1] + '"><div class="mu-bloc-haut"><span>' + b[0] + '</span><b>' + b[2].length + '</b></div>'
             + '<div class="mu-groupes">' + groupes(b[2]) + '</div></div>').join('')
