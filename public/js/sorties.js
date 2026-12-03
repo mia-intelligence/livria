@@ -24,7 +24,7 @@
   // Avancement (nombre de segments allumés sur 4) et couleur de chaque statut
   const PRODUCTION = { GAGNEE: 1, APPRO: 2, FAB: 3, FINI: 4 };
   const SORTIE     = { NON_PRETE: 0, PREPARATION: 1, PRETE: 2, EN_LIVRAISON: 3, LIVREE: 4, ENLEVEE: 4 };
-  const FAMILLES   = [['alu', 'ALU'], ['pvc', 'PVC'], ['autres', 'AUT.'], ['vr', 'VR']];
+  const FAMILLES   = [['alu', 'ALU'], ['pvc', 'PVC'], ['autres', 'AUT.'], ['vr', 'VR'], ['vit', 'VIT']];
 
   let lundi = null;        // Date du lundi de la semaine affichée
   let donnees = null;      // dernière réponse de l'API
@@ -122,7 +122,7 @@
         + '<div class="so-jour-haut">' + (auj ? '<span class="so-tag">AUJOURD’HUI</span>' : '')
         + '<h2>' + JOURS[i] + ' ' + depuisIso(d).getDate() + '</h2>'
         + '<span class="nb">' + duJour.length + ' <small>' + (duJour.length > 1 ? 'sorties' : 'sortie') + '</small></span></div>'
-        + '<span class="totaux">' + t[0] + ' ALU, ' + t[1] + ' PVC, ' + t[2] + ' autres, ' + t[3] + ' VR</span></div>';
+        + '<span class="totaux">' + t[0] + ' ALU, ' + t[1] + ' PVC, ' + t[2] + ' autres, ' + t[3] + ' VR, ' + t[4] + ' VIT</span></div>';
     }).join('') + '</div>';
 
     // Les trois bandes
@@ -174,7 +174,7 @@
     const classes = ['so-carte'];
     if (s.realisee) classes.push('realisee'); else if (s.retard) classes.push('retard'); else if (s.prete_au_depart) classes.push('prete');
     if (s.cle === fiche.ouverte()) classes.push('ouverte');
-    const contenu = s.contenu.length ? s.contenu.map(c => c.qte + ' ' + c.code).join(' · ') : 'Contenu non détaillé';
+    const contenu = s.contenu.length ? s.contenu.map(c => c.qte + ' ' + c.code).join(' · ') : (s.description || 'Contenu non détaillé');
     return '<button type="button" class="' + classes.join(' ') + '" data-cle="' + esc(s.cle) + '" aria-label="Ouvrir la fiche ' + esc(s.numero) + ', ' + esc(s.chantier) + '">'
       + '<span class="so-l1"><span class="so-chantier">' + esc(s.chantier || s.numero) + '</span><span class="so-num">' + esc(s.numero) + '</span></span>'
       + '<span class="so-contenu">' + esc(contenu) + '</span>'

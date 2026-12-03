@@ -56,12 +56,13 @@
       ouverte = cle;
       marquer(cle);
 
-      const total = s.alu + ' ALU · ' + s.pvc + ' PVC · ' + s.autres + ' autres · ' + s.vr + ' VR';
+      const total = s.alu + ' ALU · ' + s.pvc + ' PVC · ' + s.autres + ' autres · ' + s.vr + ' VR · ' + (s.vit || 0) + ' vitrage' + (s.vit > 1 ? 's' : '');
       const lignes = s.lignes.length
         ? s.lignes.map(l => '<div class="so-art' + (l.famille === 'INCONNU' ? ' inconnue' : '') + '"><b>' + esc(l.quantite == null ? '' : l.quantite) + '</b>'
             + '<span class="code">' + esc(l.code || (l.famille === 'INCONNU' ? 'non classé' : '')) + '</span>'
             + '<span class="lib">' + esc(l.designation) + '</span></div>').join('')
-        : '<span class="so-note">Aucune ligne d’ARC rattachée à cette sortie.</span>';
+        : (s.description ? '<div class="so-art"><b></b><span class="code"></span><span class="lib">' + esc(s.description) + '</span></div>' : '')
+          + '<span class="so-note">Livraison saisie à la main : aucune commande ARC rattachée.</span>';
       const nonClassees = s.lignes.filter(l => l.famille === 'INCONNU').length;
       const enlevement = s.mode === 'ENLEV';
 

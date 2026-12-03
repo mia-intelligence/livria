@@ -26,7 +26,7 @@
   // Libellés courts de l'affichage mural (expliqués dans la légende)
   const PROD   = { GAGNEE: 'GAG.', APPRO: 'APPRO', FAB: 'FAB', FINI: 'FINI' };
   const SORTIE = { NON_PRETE: 'NON PRÊTE', PREPARATION: 'PRÉPA.', PRETE: 'PRÊTE', EN_LIVRAISON: 'EN LIV.', LIVREE: 'LIVRÉE', ENLEVEE: 'ENLEVÉE' };
-  const FAMILLES = [['alu', 'ALU'], ['pvc', 'PVC'], ['autres', 'AUT'], ['vr', 'VR']];
+  const FAMILLES = [['alu', 'ALU'], ['pvc', 'PVC'], ['autres', 'AUT'], ['vr', 'VR'], ['vit', 'VIT']];
   const ORDRE_MODE = { PL: 1, VL: 2, TRANS: 3, ENLEV: 4 };
   const BLOCS = [['LIVRAISONS ATRIAL', 'atrial', s => s.mode === 'PL' || s.mode === 'VL'], ['TRANSPORTEUR', 'trans', s => s.mode === 'TRANS']];
 
@@ -152,7 +152,7 @@
     const cl = ['mu-carte', 'm-' + String(s.mode || '').toLowerCase()];
     if (s.realisee) cl.push('realisee'); else if (s.retard) cl.push('retard'); else if (s.prete_au_depart) cl.push('prete');
     if (s.paiement_attente) cl.push('paiement');
-    const qte = FAMILLES.filter(([c]) => s[c]).map(([c, lib]) => s[c] + ' ' + lib).join(' · ') || 'Contenu non détaillé';
+    const qte = FAMILLES.filter(([c]) => s[c]).map(([c, lib]) => s[c] + ' ' + lib).join(' · ') || s.description || 'Contenu non détaillé';
     const cp = s.production === 'FINI' ? 'ok' : '';
     const cs = s.sortie === 'PRETE' ? 'ok' : (s.sortie === 'EN_LIVRAISON' ? 'cours' : '');
     return '<div class="' + cl.join(' ') + '" data-cle="' + esc(s.cle) + '" role="button" tabindex="0" aria-label="Ouvrir la fiche '
@@ -274,7 +274,7 @@
         + '<div class="mu-jour-haut"><span class="tag">' + etiquetteRang(j.rang) + '</span>'
         + '<h2>' + JOURS[j.date.getDay()] + ' ' + j.date.getDate() + (j.rang < 0 || j.rang > 5 ? ' ' + MOIS[j.date.getMonth()] : '') + '</h2>'
         + '<span class="nb">' + duJour.length + '</span><span class="lib">' + (duJour.length > 1 ? 'sorties' : 'sortie') + '</span></div>'
-        + '<div class="mu-totaux">' + t[0] + ' ALU · ' + t[1] + ' PVC · ' + t[2] + ' autres · ' + t[3] + ' VR</div>'
+        + '<div class="mu-totaux">' + t[0] + ' ALU · ' + t[1] + ' PVC · ' + t[2] + ' autres · ' + t[3] + ' VR · ' + t[4] + ' VIT</div>'
         + '<div class="mu-cols" data-jour="' + j.iso + '"><div class="mu-col">' + blocs.map(b => bloc(b[0], b[1], b[2])).join('') + '</div></div>'
         + boutonEnlevements(j.iso, duJour.filter(s => s.mode === 'ENLEV'))
         + '</section>';
