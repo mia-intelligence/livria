@@ -10,6 +10,9 @@
     { "source": "/sorties/semaine", "destination": "/sorties.html" },
     { "source": "/atelier", "destination": "/atelier.html" },
     { "source": "/atelier/alu", "destination": "/atelier.html" },
-    { "source": "/atelier/pvc", "destination": "/atelier.html" }
+    { "source": "/atelier/pvc", "destination": "/atelier.html" },
+    { "source": "/production", "destination": "/production.html" },
+    { "source": "/production/alu", "destination": "/production.html" },
+    { "source": "/production/pvc", "destination": "/production.html" }
   ]
 }

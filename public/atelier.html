@@ -25,14 +25,11 @@
           <button type="button" data-gamme="ALU" aria-pressed="false">ALU</button>
           <button type="button" data-gamme="PVC" aria-pressed="false">PVC</button>
         </div>
-        <button type="button" class="so-btn fleche" id="btn-prec" aria-label="Semaine précédente">‹</button>
-        <span class="mu-date-zone">
-          <button type="button" class="so-btn" id="btn-sem" aria-label="Choisir un jour au calendrier" aria-haspopup="dialog">Cette semaine<span class="chevron" aria-hidden="true">▼</span></button>
-          <input type="date" class="mu-date" id="choix-date" tabindex="-1" aria-hidden="true">
-        </span>
-        <button type="button" class="so-btn fleche" id="btn-suiv" aria-label="Semaine suivante">›</button>
-        <button type="button" class="so-btn fleche" id="btn-retour-sem" aria-label="Revenir à cette semaine" title="Revenir à cette semaine" hidden>↩</button>
+        <button type="button" class="so-btn fleche" id="btn-prec" aria-label="Jour précédent">‹</button>
+        <button type="button" class="so-btn" id="btn-auj">Aujourd’hui</button>
+        <button type="button" class="so-btn fleche" id="btn-suiv" aria-label="Jour suivant">›</button>
         <button type="button" class="so-btn" id="btn-plein">Plein écran</button>
+        <a class="so-btn" href="/production">Production</a>
         <a class="so-btn" href="/sorties">Sorties</a>
         <a class="so-btn" id="btn-retour" href="/adv">Console</a>
       </div>
@@ -45,15 +42,12 @@
       </div>
     </header>
 
-    <main class="mu-jours" id="jours"></main>
+    <main class="fa-bandes" id="bandes"></main>
 
     <footer class="mu-pied">
       <span class="rep"><i class="mode" aria-hidden="true" style="background:var(--at-fab)"></i>En fabrication</span>
-      <span class="rep"><i class="mode" aria-hidden="true" style="background:var(--at-planifie)"></i>Planifiée</span>
-      <span class="rep"><i class="mode" aria-hidden="true" style="background:var(--at-appro)"></i>En appro</span>
-      <span class="rep"><i class="mode" aria-hidden="true" style="background:var(--at-attente)"></i>En attente</span>
       <span class="rep"><i aria-hidden="true" style="background:#e5534b"></i>Retard : date de sortie dépassée</span>
-      <span>Les affaires sont rangées par semaine de sortie prévue</span>
+      <span>Uniquement les affaires en fabrication, rangées par jour de sortie prévue, puis par client et par chantier</span>
       <span>AUT = autres · VR = volets roulants · VIT = vitrages</span>
     </footer>
   </div>
