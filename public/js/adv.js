@@ -497,7 +497,8 @@ function affaireRowHTML(s, compact) {
         : `<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
              <button class="btn sm primary" onclick="openAssignModal('${s.id}')"
                style="background:var(--warn);border-color:var(--warn)">${actionAffaire(s)}</button>
-             <span style="font-size:10px;color:var(--warn);white-space:nowrap">⚠ Magasin non prêt</span>
+             <button type="button" onclick="openPrepModal('${s.id}')" title="Valider la préparation à la place du magasin"
+               style="border:none;background:none;cursor:pointer;padding:0;font-size:10px;color:var(--warn);white-space:nowrap;text-decoration:underline">⚠ Magasin non prêt · valider</button>
            </div>`
       ) : ''}
     </div>
@@ -705,6 +706,85 @@ async function confirmReporter() {
   }
 }
 
+// ── Préparation validée par l'ADV ──────────────────────────────
+// Une livraison créée à la main ou une commande de négoce ne passe pas toujours
+// par le magasin : l'ADV saisit le nombre de colis et valide à sa place. Elle
+// peut aussi annuler une validation tant que la livraison n'est pas partie.
+const QUI_VALIDE = { ADV: 'l’ADV', MAGASIN: 'le magasin', ADMIN: 'l’administrateur' };
+let prepStopId = null;
+
+function trouverStop(id) {
+  return allStops.find(s => s.id === id) || stopsAPlanifier.find(s => s.id === id) || null;
+}
+
+function openPrepModal(id) {
+  const stop = trouverStop(id);
+  if (!stop) return;
+  prepStopId = id;
+  document.getElementById('prep-desc').textContent = [stop.societe, stop.reference_client, stop.numero_affaire].filter(Boolean).join(' — ');
+  document.getElementById('prep-etat').textContent = stop.magasin_valide
+    ? 'Préparation déjà validée' + (stop.magasin_valide_at ? ' le ' + fmtDateHeureFr(stop.magasin_valide_at) : '')
+      + (QUI_VALIDE[stop.magasin_valide_par] ? ' par ' + QUI_VALIDE[stop.magasin_valide_par] : '') + '.'
+    : 'Préparation pas encore validée.';
+  document.getElementById('prep-colis').value = hasColis(stop) ? stop.nombre_colis : '';
+  document.getElementById('prep-emplacement').value = stop.emplacement || '';
+  document.getElementById('prep-error').style.display = 'none';
+  document.getElementById('prep-valider').textContent = stop.magasin_valide ? 'Enregistrer' : 'Valider';
+  // Annuler : seulement une validation existante, sur une livraison pas encore partie
+  document.getElementById('prep-annuler-validation').style.display = stop.magasin_valide && stop.statut === 'A_LIVRER' ? '' : 'none';
+  document.getElementById('prep-modal').classList.remove('hidden');
+}
+
+function closePrepModal() {
+  document.getElementById('prep-modal').classList.add('hidden');
+  prepStopId = null;
+}
+
+async function envoyerPrep(corps) {
+  const errEl = document.getElementById('prep-error');
+  errEl.style.display = 'none';
+  try {
+    const res = await fetch(`/api/stops/${prepStopId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(corps),
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      errEl.textContent   = d.error || 'Erreur serveur';
+      errEl.style.display = 'block';
+      return;
+    }
+    closePrepModal();
+    await loadStops();
+  } catch {
+    errEl.textContent   = 'Erreur réseau. Réessayez.';
+    errEl.style.display = 'block';
+  }
+}
+
+async function confirmPrep() {
+  if (!prepStopId) return;
+  const errEl = document.getElementById('prep-error');
+  const saisie = document.getElementById('prep-colis').value.trim();
+  const colis  = /^\d+$/.test(saisie) ? parseInt(saisie, 10) : null;
+  if (colis === null) {
+    errEl.textContent   = 'Le nombre de colis est obligatoire (saisissez 0 s’il n’y a rien à charger).';
+    errEl.style.display = 'block';
+    return;
+  }
+  await envoyerPrep({
+    nombre_colis:   colis,
+    emplacement:    document.getElementById('prep-emplacement').value.trim() || null,
+    magasin_valide: true,
+  });
+}
+
+async function annulerValidationPrep() {
+  if (!prepStopId) return;
+  await envoyerPrep({ magasin_valide: false });
+}
+
 // ── Tournée du jour ────────────────────────────────────────────
 function setFilter(f) {
   activeFilter = f;
@@ -787,12 +867,16 @@ function renderTournee() {
       const info  = [colis, emp].filter(Boolean).join(' · ');
       magasinCell = `<span style="display:inline-flex;align-items:center;gap:5px">
         <span style="width:7px;height:7px;border-radius:50%;background:#3DBE7A;flex-shrink:0"></span>
-        <span style="font-size:12px;color:var(--ink-soft)">${esc(info) || 'Prêt'}</span>
+        <span style="font-size:12px;color:var(--ink-soft)">${esc(info) || 'Prêt'}${s.magasin_valide_par === 'ADV' ? ' · ADV' : ''}</span>
       </span>`;
     } else if (hasColis(s)) {
       magasinCell = `<span style="font-size:12px;color:#E8A838">En cours</span>`;
     } else {
       magasinCell = `<span style="font-size:12px;color:var(--ink-mute)">—</span>`;
+    }
+    // L'ADV valide (ou annule la validation) à la place du magasin
+    if (!estClos(s)) {
+      magasinCell += ` <button type="button" class="btn sm" onclick="openPrepModal('${s.id}')" style="padding:2px 8px;font-size:11px;margin-left:4px">${s.magasin_valide ? 'Modifier' : 'Valider'}</button>`;
     }
 
     // Colonne actions
@@ -1282,7 +1366,7 @@ function ficheHistoriqueHTML(s) {
 
   // Magasin
   const magasin = s.magasin_valide
-    ? `Préparation validée${s.magasin_valide_at ? ' le ' + fmtDateHeureFr(s.magasin_valide_at) : ''}`
+    ? `Préparation validée${s.magasin_valide_at ? ' le ' + fmtDateHeureFr(s.magasin_valide_at) : ''}${QUI_VALIDE[s.magasin_valide_par] ? ' par ' + QUI_VALIDE[s.magasin_valide_par] : ''}`
     : 'Préparation non validée';
   const colis = [
     hasColis(s) ? `${s.nombre_colis} colis préparés` : '',
