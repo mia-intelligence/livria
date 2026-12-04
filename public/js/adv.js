@@ -374,7 +374,7 @@ function onAffairesSearch(v) {
 
 // paiementAttente : ligne du groupe « paiement en attente » (pas de bouton, reste dû rappelé)
 function arcRowHTML(c, i, compact, paiementAttente) {
-  const mode   = MODES_ARC[c.mode_livraison];
+  const mode   = MODES_ARC[modeArc(c)];
   const ville  = [c.code_postal, c.ville].filter(Boolean).join(' ');
   const meta = [
     c.numero_document ? `N° ${esc(c.numero_document)}` : '',
@@ -1142,6 +1142,9 @@ let arcResultats      = [];
 
 // Date de sortie d'une commande : le report saisi dans le suivi d'affaires
 // (date_sortie_suivi) l'emporte sur la date imprimée sur l'ARC.
+// Mode de livraison d'une commande : celui choisi dans le suivi d'affaires
+// (mode_livraison_suivi) l'emporte sur celui de l'ARC.
+function modeArc(c) { return (c && (c.mode_livraison_suivi || c.mode_livraison)) || ''; }
 function dateSortieArc(c) { return (c && (c.date_sortie_suivi || c.date_livraison_prevue)) || ''; }
 
 // Libellé affiché pour arc_commandes.mode_livraison (= stops.societe_livraison)
@@ -1217,10 +1220,10 @@ function appliquerArc(c) {
   // livraison » / « Date d'enlèvement » / « Date de départ usine »).
   // Enlèvement et transporteur ont leur propre tournée ; pour ATRIAL, le jour
   // de tournée reste au choix de l'ADV.
-  if (MODES_ARC[c.mode_livraison]) {
+  if (MODES_ARC[modeArc(c)]) {
     const tourneeEl = document.getElementById('ns-tournee');
-    document.getElementById('ns-type').value = c.mode_livraison;
-    if (c.mode_livraison !== 'ATRIAL') tourneeEl.value = c.mode_livraison;
+    document.getElementById('ns-type').value = modeArc(c);
+    if (modeArc(c) !== 'ATRIAL') tourneeEl.value = modeArc(c);
     else if (['ENLEVEMENT', 'TRANSPORTEUR'].includes(tourneeEl.value)) tourneeEl.value = '';
   }
   if (dateSortieArc(c)) {
@@ -1231,8 +1234,8 @@ function appliquerArc(c) {
     ? `acompte ${c.montant_acompte != null ? fmtEuro(c.montant_acompte) : (c.taux_acompte != null ? c.taux_acompte + ' %' : 'oui')}`
       + (c.montant_solde != null ? ` · reste dû ${fmtEuro(c.montant_solde)}` : '')
     : 'sans acompte';
-  const mode = MODES_ARC[c.mode_livraison]
-    ? `${MODES_ARC[c.mode_livraison]}${dateSortieArc(c) ? ' le ' + fmtDateFr(dateSortieArc(c)) : ''} · `
+  const mode = MODES_ARC[modeArc(c)]
+    ? `${MODES_ARC[modeArc(c)]}${dateSortieArc(c) ? ' le ' + fmtDateFr(dateSortieArc(c)) : ''} · `
     : '';
   document.getElementById('ns-arc-choisi-texte').innerHTML =
     `<strong>${esc(c.reference_complete)}</strong> <span class="muted">— ${esc(mode + reglement)}</span>`;
@@ -1421,6 +1424,7 @@ function ficheHistoriqueHTML(s) {
       ${champ('Commande ARC', commande, true)}
       ${champ('Gamme', esc(arc.gamme))}
       ${champ('Livraison prévue sur l\'ARC', arc.date_livraison_prevue ? fmtDateFr(arc.date_livraison_prevue) + (arc.mode_livraison ? ' · ' + esc(arc.mode_livraison) : '') : '')}
+      ${champ('Mode choisi dans le suivi', arc.mode_livraison_suivi ? esc(MODES_ARC[arc.mode_livraison_suivi] || arc.mode_livraison_suivi) : '')}
       ${champ('Date corrigée dans le suivi', arc.date_sortie_suivi ? fmtDateFr(arc.date_sortie_suivi) : '')}
       ${champ('Commentaire ADV', esc(s.commentaire_adv), true)}
       ${champ('Commentaire magasin', esc(s.commentaire_magasin), true)}
