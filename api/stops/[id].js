@@ -118,8 +118,11 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    // Champs magasin — seul le rôle MAGASIN (et ADMIN) peut les modifier
-    if (['MAGASIN', 'ADMIN'].includes(role)) {
+    // Champs magasin — le MAGASIN et l'ADMIN ; l'ADV aussi depuis le 04/12/2026
+    // (demande de Nicolas) : une livraison créée à la main ou une commande de
+    // négoce ne passe pas toujours par le magasin, l'ADV la valide elle-même.
+    let validationAnnulee = false;
+    if (['MAGASIN', 'ADV', 'ADMIN'].includes(role)) {
       // Entier >= 0 ou null : 0 est une valeur valide (rien à charger).
       if (nombre_colis !== undefined) {
         if (nombre_colis === null || nombre_colis === '') {
@@ -136,8 +139,23 @@ module.exports = async function handler(req, res) {
       if (photo_url !== undefined)             updates.photo_url             = photo_url;
       if (commentaire_magasin !== undefined)   updates.commentaire_magasin   = commentaire_magasin;
       if (magasin_valide !== undefined) {
-        updates.magasin_valide = magasin_valide;
-        updates.magasin_valide_at = magasin_valide ? (magasin_valide_at || new Date().toISOString()) : null;
+        const valide = !!magasin_valide;
+        const { data: avant } = await db.from('stops').select('statut, magasin_valide, nombre_colis').eq('id', id).single();
+        if (!avant) return res.status(404).json({ error: 'Stop introuvable' });
+        // Valider sans nombre de colis n'a pas de sens pour le livreur (0 est accepté)
+        const colisConnus = updates.nombre_colis !== undefined ? updates.nombre_colis : avant.nombre_colis;
+        if (valide && (colisConnus === null || colisConnus === undefined)) {
+          return res.status(400).json({ error: 'Le nombre de colis est obligatoire pour valider (0 s’il n’y a rien à charger).' });
+        }
+        // Annuler une validation : seulement tant que la livraison n'est pas partie
+        if (!valide && avant.magasin_valide && avant.statut !== 'A_LIVRER') {
+          return res.status(409).json({ error: 'La livraison est partie ou close : la validation ne peut plus être annulée.' });
+        }
+        validationAnnulee = !valide && !!avant.magasin_valide;
+        updates.magasin_valide = valide;
+        updates.magasin_valide_at = valide ? (magasin_valide_at || new Date().toISOString()) : null;
+        // Qui a validé (colonne ajoutée par 20261204_validation_adv.sql)
+        updates.magasin_valide_par = valide ? role : null;
       }
     }
 
@@ -215,12 +233,20 @@ module.exports = async function handler(req, res) {
 
     updates.updated_at = new Date().toISOString();
 
-    const { data, error } = await db
+    const enregistrer = valeurs => db
       .from('stops')
-      .update(updates)
+      .update(valeurs)
       .eq('id', id)
       .select('*, stop_photos(id, photo_url, type, created_at)')
       .single();
+
+    let { data, error } = await enregistrer(updates);
+    // Colonne magasin_valide_par absente (migration 20261204_validation_adv.sql
+    // pas encore jouée) : on enregistre sans elle, la validation reste possible.
+    if (error && 'magasin_valide_par' in updates && String(error.message).includes('magasin_valide_par')) {
+      delete updates.magasin_valide_par;
+      ({ data, error } = await enregistrer(updates));
+    }
 
     if (error) return res.status(500).json({ error: error.message });
     if (!data) return res.status(404).json({ error: 'Stop introuvable' });
@@ -230,7 +256,8 @@ module.exports = async function handler(req, res) {
     if (updates.statut) await log(userIdentifiant, `STOP_${updates.statut}`, { stop_id: id, societe: data.societe, ...(updates.livre_le ? { livre_le: updates.livre_le } : {}) });
     if (livreLeCorrige) await log(userIdentifiant, 'STOP_LIVRE_LE_CORRIGE', { stop_id: id, societe: data.societe, ...livreLeCorrige });
     if (updates.adresse) await log(userIdentifiant, 'STOP_ADRESSE_MODIFIEE', { stop_id: id, societe: data.societe, adresse: updates.adresse });
-    if (updates.magasin_valide) await log(userIdentifiant, 'STOP_MAGASIN_VALIDE', { stop_id: id, societe: data.societe, colis: data.nombre_colis });
+    if (updates.magasin_valide) await log(userIdentifiant, 'STOP_MAGASIN_VALIDE', { stop_id: id, societe: data.societe, colis: data.nombre_colis, par: role });
+    if (validationAnnulee) await log(userIdentifiant, 'STOP_MAGASIN_VALIDATION_ANNULEE', { stop_id: id, societe: data.societe, par: role });
     if (updates.password_hash) await log(userIdentifiant, 'PASSWORD_RESET', { stop_id: id });
 
     return res.status(200).json(data);

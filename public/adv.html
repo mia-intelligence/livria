@@ -609,6 +609,34 @@
   </div>
 </div>
 
+<!-- ── MODAL PRÉPARATION : l'ADV valide une livraison à la place du magasin ── -->
+<div class="modal-overlay hidden" id="prep-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closePrepModal()" aria-label="Fermer" title="Fermer">&times;</button>
+    <h2>Valider la préparation</h2>
+    <div class="modal-sub" id="prep-desc"></div>
+    <div id="prep-etat" class="muted" style="font-size:13px;margin-bottom:10px"></div>
+    <div id="prep-error" style="background:var(--danger-soft);color:#A14444;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:14px;display:none"></div>
+    <div class="field" style="margin-top:8px">
+      <label for="prep-colis">Nombre de colis * <span style="font-weight:400;color:var(--ink-mute);font-size:11px">— 0 s'il n'y a rien à charger</span></label>
+      <input type="number" id="prep-colis" min="0" step="1" inputmode="numeric">
+    </div>
+    <div class="field" style="margin-top:12px">
+      <label for="prep-emplacement">Emplacement</label>
+      <input type="text" id="prep-emplacement" maxlength="100" placeholder="Ex : Quai 2">
+    </div>
+    <p class="muted" style="font-size:12px;margin:12px 0 0">
+      À utiliser pour une livraison créée à la main ou une commande de négoce, que le magasin ne prépare pas.
+      Une fois validée, la livraison est « prête » et le livreur la voit dans sa tournée.
+    </p>
+    <div class="modal-actions">
+      <button class="btn" id="prep-annuler-validation" onclick="annulerValidationPrep()" style="margin-right:auto;color:var(--danger)">Annuler la validation</button>
+      <button class="btn" onclick="closePrepModal()">Fermer</button>
+      <button class="btn primary" id="prep-valider" onclick="confirmPrep()">Valider</button>
+    </div>
+  </div>
+</div>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <!-- ── MODAL STOPS PAR DATE : corriger un stop ── -->
 <div class="modal-overlay hidden" id="sd-modal">

@@ -3,17 +3,21 @@ const { requireAuth } = require('../../lib/auth');
 const { geocoder } = require('../../lib/geo');
 const { lireSorties, lireAtelier, modifierDateSortie, modifierModeSortie, historiqueDates, enregistrerAdresseArc, aujourdhuiParis } = require('../../lib/sorties');
 const { ANOMALIES, detecter } = require('../../lib/signaler');
+const { colonnesArc } = require('../../lib/arc-colonnes');
 
 // Colonnes de arc_commandes utiles au stop : identification, coordonnées de
 // facturation (adresse de livraison par défaut), règlement (le livreur
 // encaisse le solde à la livraison) et mode / date de livraison lus sur l'ARC.
-const ARC_COLS = [
+const ARC_COLS_BASE = [
   'reference_complete', 'numero_document', 'reference', 'type_document', 'date_document',
   'societe', 'contact', 'adresse_facturation', 'code_postal', 'ville',
   'telephone_client', 'mobile_client', 'gamme', 'montant_ttc',
   'acompte_present', 'montant_acompte', 'taux_acompte', 'solde_avant_livraison', 'montant_solde',
   'mode_livraison', 'date_livraison_prevue', 'date_sortie_suivi', 'statut_suivi',
 ].join(',');
+// Colonnes réellement lues : la liste de base, plus mode_livraison_suivi quand la
+// base l'a reçue (lib/arc-colonnes.js). Recalculé au début de chaque requête.
+let ARC_COLS = ARC_COLS_BASE;
 
 // Attache à chaque stop les infos de sa commande ARC (clé stops.arc_reference).
 // Une seule requête pour toute la liste ; un stop sans ARC reçoit arc: null.
@@ -195,6 +199,7 @@ module.exports = async function handler(req, res) {
 
   const db = getDB();
   const role = session.users.role;
+  ARC_COLS = await colonnesArc(db, ARC_COLS_BASE);
 
   if (req.method === 'GET') {
     // Planning des sorties (bêta) : ?sorties=1&from=YYYY-MM-DD&to=YYYY-MM-DD
