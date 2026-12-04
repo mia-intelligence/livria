@@ -3,7 +3,7 @@ const { requireAuth } = require('../../lib/auth');
 const { geocoder } = require('../../lib/geo');
 const { lireSorties, lireAtelier, modifierDateSortie, modifierModeSortie, historiqueDates, enregistrerAdresseArc, aujourdhuiParis } = require('../../lib/sorties');
 const { ANOMALIES, detecter } = require('../../lib/signaler');
-const { colonnesArc } = require('../../lib/arc-colonnes');
+const { colonnesArc, estRemplacee } = require('../../lib/arc-colonnes');
 
 // Colonnes de arc_commandes utiles au stop : identification, coordonnées de
 // facturation (adresse de livraison par défaut), règlement (le livreur
@@ -104,7 +104,9 @@ async function aSignaler(db, tout) {
   const sansStop = c =>
     !refsStop.has(c.reference_complete)
     && !affairesStop.has((c.numero_document || '').trim().toUpperCase())
-    && !masques.has(c.reference_complete);
+    && !masques.has(c.reference_complete)
+    // Ancienne version d'un ARC réémis sous un autre nom de chantier
+    && !estRemplacee(c);
   const arcSansStop = arcs.filter(sansStop);
 
   // Affaires sorties de fabrication dont le règlement n'est pas validé : pas de
@@ -323,7 +325,9 @@ module.exports = async function handler(req, res) {
           .from('stops').select('arc_reference').in('arc_reference', refs);
         dejaStop = new Set((existants || []).map(s => s.arc_reference));
       }
-      return res.status(200).json((data || []).map(c => ({ ...c, deja_stop: dejaStop.has(c.reference_complete) })));
+      // L'ancienne version d'un ARC réémis n'est pas proposée : on rattache à celle qui fait foi
+      return res.status(200).json((data || []).filter(c => !estRemplacee(c))
+        .map(c => ({ ...c, deja_stop: dejaStop.has(c.reference_complete) })));
     }
 
     // Affaires à signaler : ?arc=a_signaler (ou l'ancien nom ?arc=a_planifier,
