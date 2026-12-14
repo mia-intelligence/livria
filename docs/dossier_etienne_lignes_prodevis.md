@@ -81,10 +81,13 @@ SELECT c.reference_complete, c.numero_document, c.gamme, c.statut_suivi,
  WHERE c.fichier_source ILIKE 'ProDevis%'
  ORDER BY 1;
 
--- Numéros manquants ou en double (doit être vide)
+-- Numéros manquants ou en double parmi les commandes suivies (doit être vide).
+-- Les devis, proformas et documents sans statut sont ignorés par Livrial : on ne les compte pas.
 SELECT numero_document, count(*)
   FROM arc_commandes
  WHERE remplacee_par IS NULL
+   AND (type_document = 'ARC' OR type_document IS NULL)
+   AND statut_suivi IS NOT NULL
  GROUP BY 1
 HAVING count(*) > 1 OR numero_document IS NULL OR numero_document = '';
 
@@ -94,3 +97,19 @@ SELECT c.reference_complete, c.remplacee_par
   JOIN stops s ON s.arc_reference = c.reference_complete
  WHERE c.remplacee_par IS NOT NULL;
 ```
+
+## 9. Constat du 14/12/2026 sur la base réelle
+
+Contrôle lancé par Laëtitia. Aucune ligne ProDevis n'est concernée et rien ne bloque Livrial : dans chaque paire ci-dessous, une seule ligne est suivie (`livre`), l'autre n'a pas de statut.
+
+| Numéro | Lignes | À faire |
+|---|---|---|
+| `P-IN260404` | `CARO` (livrée) et `PERRIN` (fichier `DEMO_ARC_260404.pdf`) | Supprimer la ligne de démonstration. |
+| `P-IN260408` | `HINTENOCH` (livrée) et `PLATANES` (fichier `DEMO_ARC_260408.pdf`) | Supprimer la ligne de démonstration. |
+| `P-IN260494` | `BOUDAREL` (livrée, RENOV DISTRI) et `VOISIN` (sans statut, ALU PASSION) | Deux clients différents sous le même numéro, le même jour : vérifier le numéro de l'ARC VOISIN. |
+| `P-IN260233` | `PERSO` (livrée) et `URGENT` (sans statut), client HOSSEIN | Vérifier si `URGENT` est une vraie commande à suivre. |
+| `P-IN260820` | `BRUN NEW` (ARC livré) et `BRUNI NEW` (devis) | Rien : devis et son ARC. |
+
+Attention : si `VOISIN` ou `URGENT` passe un jour à `fini`, Livrial ne créera pas sa livraison, car une livraison existe déjà sous le même numéro.
+
+Six lignes sans numéro ni statut (proformas, fichier de fabrication, deux « COMMANDE : A-IN260686 / A-IN261671 SOLLIES PONT… ») sont ignorées par Livrial. Les deux « COMMANDE : … » ressemblent à des ARC dont le numéro n'a pas été lu : à vérifier.
