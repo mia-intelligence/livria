@@ -1203,12 +1203,14 @@ function appliquerArc(c) {
   document.getElementById('ns-arc-recherche').value = '';
   document.getElementById('ns-arc-resultats').classList.add('hidden');
 
-  // Pré-remplissage : l'adresse de facturation sert d'adresse de livraison
-  // par défaut, l'ADV la corrige si le chantier est ailleurs.
-  const adresse = [c.adresse_facturation, [c.code_postal, c.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  // Pré-remplissage : l'adresse de livraison de la commande (ProDevis, suivi
+  // d'affaires) quand elle existe ; sinon celle de facturation, que l'ADV
+  // corrige si le chantier est ailleurs.
+  const adresse = String(c.adresse_livraison || '').trim()
+    || [c.adresse_facturation, [c.code_postal, c.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   document.getElementById('ns-societe').value   = c.societe || '';
   document.getElementById('ns-adresse').value   = adresse;
-  document.getElementById('ns-telephone').value = c.mobile_client || c.telephone_client || '';
+  document.getElementById('ns-telephone').value = String(c.telephone_livraison || '').trim() || c.mobile_client || c.telephone_client || '';
   document.getElementById('ns-affaire').value   = c.numero_document || '';
   if (['PVC', 'ALU', 'MIXTE'].includes(c.gamme)) document.getElementById('ns-type-produit').value = c.gamme;
   // La référence de l'ARC (« GALLO ») relie entre eux les stops PVC et ALU du même client
@@ -1378,7 +1380,7 @@ function ficheHistoriqueHTML(s) {
   ].filter(Boolean).join(' · ');
 
   // Contact : le stop d'abord, l'ARC ensuite
-  const telephone = s.telephone || arc.mobile_client || arc.telephone_client;
+  const telephone = s.telephone || arc.telephone_livraison || arc.mobile_client || arc.telephone_client;
   const commande  = arc.numero_document
     ? `${esc(arc.numero_document)}${arc.reference ? ' · ' + esc(arc.reference) : ''}${arc.date_document ? ' · ARC du ' + fmtDateFr(arc.date_document) : ''}`
     : (s.arc_reference ? esc(s.arc_reference) : '');
