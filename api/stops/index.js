@@ -21,12 +21,23 @@ let ARC_COLS = ARC_COLS_BASE;
 
 // Attache à chaque stop les infos de sa commande ARC (clé stops.arc_reference).
 // Une seule requête pour toute la liste ; un stop sans ARC reçoit arc: null.
+// Un SAV rattaché à une affaire reçoit en plus affaire_origine (numéro et
+// chantier de la commande d'origine, pour s'y retrouver) ; son `arc` reste
+// null : ni règlement à encaisser, ni statut du suivi.
 async function attacheArc(db, stops) {
-  const refs = [...new Set((stops || []).map(s => s.arc_reference).filter(Boolean))];
-  if (!refs.length) return (stops || []).map(s => ({ ...s, arc: null }));
+  const refs = [...new Set((stops || []).flatMap(s => [s.arc_reference, s.sav_arc_reference]).filter(Boolean))];
+  if (!refs.length) return (stops || []).map(s => ({ ...s, arc: null, affaire_origine: null }));
   const { data } = await db.from('arc_commandes').select(ARC_COLS).in('reference_complete', refs);
   const parRef = Object.fromEntries((data || []).map(c => [c.reference_complete, c]));
-  return stops.map(s => ({ ...s, arc: s.arc_reference ? (parRef[s.arc_reference] || null) : null }));
+  const origine = ref => {
+    const c = ref ? parRef[ref] : null;
+    return ref ? { reference_complete: ref, numero_document: (c && c.numero_document) || '', reference: (c && c.reference) || '' } : null;
+  };
+  return stops.map(s => ({
+    ...s,
+    arc: s.arc_reference ? (parRef[s.arc_reference] || null) : null,
+    affaire_origine: origine(s.sav_arc_reference),
+  }));
 }
 
 // Fenêtre des commandes ARC qui remontent d'elles-mêmes dans « Affaires à
@@ -473,9 +484,13 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ error: 'Commentaire trop long (500 caractères au plus)' });
     }
 
-    // Livraison SAV : ajout pour un client, sans commande ARC (facture
-    // Prodevis), hors suivi d'affaires. Décision ADV / admin.
+    // Livraison SAV : ajout pour un client (facture Prodevis), hors suivi
+    // d'affaires. Décision ADV / admin. Elle peut se rattacher à l'affaire
+    // d'origine : le lien va dans sav_arc_reference, jamais dans arc_reference,
+    // pour que ni le suivi d'affaires ni la fermeture automatique ne prennent le
+    // SAV pour la livraison de la commande.
     const estSav = !!sav && ['ADV', 'ADMIN'].includes(role);
+    const savOrigine = estSav ? (String(arc_reference || '').trim() || null) : null;
 
     if (!societe || !adresse || !societe_livraison) {
       return res.status(400).json({ error: 'societe, adresse et societe_livraison sont requis' });
@@ -555,13 +570,20 @@ module.exports = async function handler(req, res) {
         // Envoyé seulement s'il est coché : la création ordinaire ne dépend
         // pas de la colonne (migration 20261118_stop_sav.sql).
         ...(estSav ? { sav: true } : {}),
+        // Affaire d'origine du SAV (migration 20261218_sav_affaire.sql)
+        ...(savOrigine ? { sav_arc_reference: savOrigine } : {}),
         // Idem : envoyé seulement s'il est rempli (migration 20261201_commentaire_adv.sql)
         ...(commentaireAdv ? { commentaire_adv: commentaireAdv } : {}),
       })
       .select('*, stop_photos(id, photo_url, type, created_at)')
       .single();
 
-    if (error) return res.status(500).json({ error: error.message });
+    if (error) {
+      if (String(error.message).includes('sav_arc_reference')) {
+        return res.status(500).json({ error: 'Rattacher un SAV à une affaire demande une mise à jour de la base (20261218_sav_affaire.sql). Créez le SAV sans affaire en attendant.' });
+      }
+      return res.status(500).json({ error: error.message });
+    }
     const [stop] = await attacheArc(db, [data]);
     return res.status(201).json(stop);
   }

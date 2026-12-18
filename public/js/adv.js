@@ -58,11 +58,12 @@ const STATUS_CLASS = { A_LIVRER: 'todo', EN_COURS: 'now', LIVRE: 'done', ANNULE:
 // Stop clos : livré ou annulé. Ni en attente, ni à vérifier.
 function estClos(s) { return s.statut === 'LIVRE' || s.statut === 'ANNULE'; }
 
-// Pastille « SAV » : livraison ajoutée pour un client, sans commande ARC
-// (facture Prodevis), hors suivi d'affaires.
+// Pastille « SAV » : livraison ajoutée pour un client (facture Prodevis), hors
+// suivi d'affaires. Rattachée ou non à une affaire d'origine.
 function savBadge(s) {
+  const origine = s && s.affaire_origine ? (s.affaire_origine.numero_document || s.affaire_origine.reference_complete) : '';
   return s && s.sav
-    ? ' <span title="Livraison SAV : sans commande ARC (facture Prodevis), hors suivi d\'affaires" style="display:inline-block;font-size:10.5px;background:#FDE9D9;color:#A2541A;border-radius:99px;padding:1px 8px;font-weight:700;vertical-align:middle">SAV</span>'
+    ? ' <span title="Livraison SAV (facture Prodevis), hors suivi d\'affaires' + (origine ? ' · affaire d\'origine : ' + esc(origine) : '') + '" style="display:inline-block;font-size:10.5px;background:#FDE9D9;color:#A2541A;border-radius:99px;padding:1px 8px;font-weight:700;vertical-align:middle">SAV</span>'
     : '';
 }
 
@@ -1194,14 +1195,33 @@ async function rechercheArc(q) {
   box.classList.remove('hidden');
 }
 
+let arcChoisi = null;   // commande choisie dans « Nouvelle livraison »
+
 function choisirArc(i) {
   if (arcResultats[i]) appliquerArc(arcResultats[i]);
 }
 
 function appliquerArc(c) {
+  arcChoisi = c;
   document.getElementById('ns-arc-reference').value = c.reference_complete;
   document.getElementById('ns-arc-recherche').value = '';
   document.getElementById('ns-arc-resultats').classList.add('hidden');
+
+  // SAV : la commande n'est que l'affaire d'origine. On reprend le client et
+  // ses coordonnées ; ni le numéro (le champ sert au n° de facture), ni le
+  // mode, ni la date, ni le règlement de la commande.
+  if (document.getElementById('ns-sav').checked) {
+    const adresseSav = String(c.adresse_livraison || '').trim()
+      || [c.adresse_facturation, [c.code_postal, c.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    document.getElementById('ns-societe').value   = c.societe || '';
+    document.getElementById('ns-adresse').value   = adresseSav;
+    document.getElementById('ns-telephone').value = String(c.telephone_livraison || '').trim() || c.mobile_client || c.telephone_client || '';
+    // La référence du chantier n'est pas recopiée : le planning la lit sur
+    // l'affaire d'origine, et le suivi d'affaires rapproche les livraisons des
+    // commandes par cette référence (il prendrait le SAV pour la commande).
+    afficherArcChoisi();
+    return;
+  }
 
   // Pré-remplissage : l'adresse de livraison de la commande (ProDevis, suivi
   // d'affaires) quand elle existe ; sinon celle de facturation, que l'ADV
@@ -1244,7 +1264,16 @@ function appliquerArc(c) {
   document.getElementById('ns-arc-choisi').classList.remove('hidden');
 }
 
+// Rappel de la commande choisie, en mode SAV : l'affaire d'origine, sans règlement.
+function afficherArcChoisi() {
+  if (!arcChoisi) return;
+  document.getElementById('ns-arc-choisi-texte').innerHTML =
+    `<strong>${esc(arcChoisi.reference_complete)}</strong> <span class="muted">— affaire d'origine du SAV</span>`;
+  document.getElementById('ns-arc-choisi').classList.remove('hidden');
+}
+
 function clearArcChoisi() {
+  arcChoisi = null;
   document.getElementById('ns-arc-reference').value = '';
   document.getElementById('ns-arc-choisi').classList.add('hidden');
   document.getElementById('ns-arc-choisi-texte').textContent = '';
@@ -1424,6 +1453,7 @@ function ficheHistoriqueHTML(s) {
       ${champ('Magasin', magasin)}
       ${champ('Colis', colis)}
       ${champ('Commande ARC', commande, true)}
+      ${champ('SAV de l\'affaire', s.sav && s.affaire_origine ? esc(s.affaire_origine.numero_document || s.affaire_origine.reference_complete) + (s.affaire_origine.reference ? ' · ' + esc(s.affaire_origine.reference) : '') : '', true)}
       ${champ('Gamme', esc(arc.gamme))}
       ${champ('Livraison prévue sur l\'ARC', arc.date_livraison_prevue ? fmtDateFr(arc.date_livraison_prevue) + (arc.mode_livraison ? ' · ' + esc(arc.mode_livraison) : '') : '')}
       ${champ('Mode choisi dans le suivi', arc.mode_livraison_suivi ? esc(MODES_ARC[arc.mode_livraison_suivi] || arc.mode_livraison_suivi) : '')}
@@ -1485,14 +1515,25 @@ function onNsTypeChange() {
   });
 }
 
-// Case « Livraison SAV » : pas de commande ARC à rattacher. La recherche
-// ARC disparaît et la commande éventuellement choisie est retirée.
+// Case « Livraison SAV » : la commande choisie devient l'affaire d'origine du
+// SAV (facultative). Le champ du numéro sert alors au n° de facture Prodevis :
+// le numéro de l'affaire, repris de la commande, en est retiré.
 function onNsSavChange() {
   const sav = document.getElementById('ns-sav').checked;
-  document.getElementById('ns-arc-bloc').style.display = sav ? 'none' : '';
+  document.getElementById('ns-arc-label').textContent = sav ? 'Affaire d\'origine (facultatif)' : 'Commande ARC';
   document.getElementById('ns-affaire-label').textContent = sav ? 'N° de facture' : 'N° Affaire';
-  document.getElementById('ns-affaire').placeholder = sav ? 'Prodevis (facultatif)' : '2026-XXX';
-  if (sav) clearArcChoisi();
+  const affaire = document.getElementById('ns-affaire');
+  affaire.placeholder = sav ? 'Prodevis (facultatif)' : '2026-XXX';
+  if (arcChoisi) {
+    if (sav) {
+      if (affaire.value.trim() === String(arcChoisi.numero_document || '').trim()) affaire.value = '';
+      const refClient = document.getElementById('ns-reference-client');
+      if (refClient.value.trim() === String(arcChoisi.reference || '').trim()) refClient.value = '';
+      afficherArcChoisi();
+    } else {
+      appliquerArc(arcChoisi);
+    }
+  }
 }
 
 async function createStop() {

@@ -439,6 +439,7 @@ function renderStopsList() {
         <div class="stop-meta">
           ${s.numero_affaire ? `N° ${esc(s.numero_affaire)}` : ''}
           ${s.reference_client ? ` · Réf. <b>${esc(s.reference_client)}</b>` : ''}
+          ${s.sav && s.affaire_origine ? ` · SAV de l'affaire <b>${esc(s.affaire_origine.numero_document || s.affaire_origine.reference_complete)}</b>${s.affaire_origine.reference ? ' ' + esc(s.affaire_origine.reference) : ''}` : ''}
           ${s.telephone ? ` · <a href="tel:${esc(s.telephone)}" onclick="event.stopPropagation()">${esc(s.telephone)}</a>` : ''}
         </div>
         ${livraisonLine}
@@ -503,6 +504,7 @@ function openSheet(id) {
   document.getElementById('sheet-affaire').textContent = [
     stop.numero_affaire  ? `Affaire N° ${stop.numero_affaire}` : null,
     stop.reference_client ? `Réf. ${stop.reference_client}`    : null,
+    stop.sav && stop.affaire_origine ? `SAV de l'affaire ${stop.affaire_origine.numero_document || stop.affaire_origine.reference_complete}${stop.affaire_origine.reference ? ' ' + stop.affaire_origine.reference : ''}` : null,
   ].filter(Boolean).join(' · ');
   document.getElementById('sheet-lieu').innerHTML =
     `${lieuBadge(stop)}${stop.vehicule ? ` <span style="font-size:12.5px;color:var(--ink-soft)">${VEHICULE_LABEL[stop.vehicule] || esc(stop.vehicule)}</span>` : ''}`;

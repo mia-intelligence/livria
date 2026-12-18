@@ -158,6 +158,7 @@
     return '<div class="' + cl.join(' ') + '" data-cle="' + esc(s.cle) + '" role="button" tabindex="0" aria-label="Ouvrir la fiche '
       + esc(s.numero) + ', ' + esc(s.client) + '">'
       + '<span class="mu-c1">' + (s.mode === 'PL' || s.mode === 'VL' ? '<span class="mode">' + s.mode + '</span>' : '')
+      + (s.sav ? '<span class="sav">SAV</span>' : '')
       + '<span class="chantier">' + esc(s.chantier || s.numero || 'Sans référence') + '</span></span>'
       + '<span class="mu-c2">' + esc(qte) + '</span>'
       + '<span class="mu-c3"><span class="statuts"><span class="' + cp + '">' + (PROD[s.production] || esc(s.production)) + '</span>'

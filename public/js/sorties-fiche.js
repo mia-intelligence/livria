@@ -62,13 +62,20 @@
             + '<span class="code">' + esc(l.code || (l.famille === 'INCONNU' ? 'non classé' : '')) + '</span>'
             + '<span class="lib">' + esc(l.designation) + '</span></div>').join('')
         : (s.description ? '<div class="so-art"><b></b><span class="code"></span><span class="lib">' + esc(s.description) + '</span></div>' : '')
-          + '<span class="so-note">Livraison saisie à la main : aucune commande ARC rattachée.</span>';
+          + '<span class="so-note">' + (s.sav
+              ? (s.affaire_origine
+                  ? 'SAV rattaché à l’affaire ' + esc(s.affaire_origine.numero || s.affaire_origine.reference_complete)
+                    + (s.affaire_origine.chantier ? ' (' + esc(s.affaire_origine.chantier) + ')' : '')
+                    + ' : le contenu de la commande d’origine n’est pas repris. Ce qui est à faire est dans le commentaire.'
+                  : 'Livraison SAV : aucune affaire rattachée.')
+                + (s.description ? '' : ' Aucun commentaire saisi.')
+              : 'Livraison saisie à la main : aucune commande ARC rattachée.') + '</span>';
       const nonClassees = s.lignes.filter(l => l.famille === 'INCONNU').length;
       const enlevement = s.mode === 'ENLEV';
 
       $('fiche').innerHTML =
         '<div class="so-fiche-haut"><div>'
-        + '<span class="client">' + esc(s.client) + '</span>'
+        + '<span class="client">' + esc(s.client) + (s.sav ? ' <span class="so-badge sav">SAV</span>' : '') + '</span>'
         + '<h2 id="fiche-titre">' + esc(s.chantier || s.numero) + '</h2>'
         + '<span class="affaire">Affaire ' + esc(s.numero) + '</span></div>'
         + '<button type="button" class="so-btn fleche" id="fiche-fermer" aria-label="Fermer la fiche">×</button></div>'
@@ -106,9 +113,10 @@
         + '<div><span>Sortie (LIVRIAL)</span><strong class="' + classeSortie(s) + '">' + esc(libSortie(s)) + '</strong></div></div>'
         + '<span class="so-note">' + (s.source === 'arc'
             ? 'Affaire pas encore dans LIVRIAL (fabrication non terminée) : la date vient du suivi d’affaires. L’adresse saisie ici sera reprise à la création du stop.'
-            : 'Affaire dans LIVRIAL : la date est celle de la tournée.') + '</span></section>'
+            : (s.sav ? 'Livraison SAV : son statut est le sien, indépendant de celui de l’affaire d’origine.'
+                : 'Affaire dans LIVRIAL : la date est celle de la tournée.')) + '</span></section>'
 
-        + '<section><h3>CONTENU DE LA COMMANDE</h3>' + lignes
+        + '<section><h3>' + (s.sav ? 'À FAIRE (SAV)' : 'CONTENU DE LA COMMANDE') + '</h3>' + lignes
         + '<span class="so-note">Total : ' + total + '</span>'
         + (nonClassees ? '<span class="so-note">' + nonClassees + (nonClassees > 1 ? ' lignes non classées ne sont pas comptées.' : ' ligne non classée n’est pas comptée.') + '</span>' : '')
         + '</section>';
