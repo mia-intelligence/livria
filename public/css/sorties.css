@@ -353,3 +353,7 @@ button.at-ligne:hover, button.at-ligne:focus-visible { border-color: var(--turqu
 .fa-bande .mu-jour.avant { border-color: #5a2a26; }
 .fa-bande .mu-jour.avant .tag { background: #c0392b; color: #fff; }
 .fa-bande .mu-jour-haut h2 { font-size: 19px; overflow: hidden; text-overflow: ellipsis; }
+
+/* Livraison SAV : pastille orange, sur l'étiquette et dans la fiche */
+.mu-c1 .sav { flex: none; height: 14px; line-height: 14px; font-size: 10px; font-weight: 800; background: #f5b657; color: #2a1b00; border-radius: 3px; padding: 0 3px; }
+.so-badge.sav { background: #f5b657; color: #2a1b00; }

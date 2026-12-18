@@ -179,7 +179,7 @@
       + '<span class="so-l1"><span class="so-chantier">' + esc(s.chantier || s.numero) + '</span><span class="so-num">' + esc(s.numero) + '</span></span>'
       + '<span class="so-contenu">' + esc(contenu) + '</span>'
       + '<span class="so-l3">' + FAMILLES.map(([c, lib]) => '<span class="so-q' + (s[c] ? '' : ' zero') + '"><strong>' + (s[c] || 0) + '</strong> ' + lib + '</span>').join('')
-      + '<span class="so-badges">' + (s.retard ? '<span class="so-badge">RETARD</span>' : '') + '</span></span>'
+      + '<span class="so-badges">' + (s.sav ? '<span class="so-badge sav">SAV</span>' : '') + (s.retard ? '<span class="so-badge">RETARD</span>' : '') + '</span></span>'
       + '<span class="so-l4">'
       + '<span class="so-statut ' + classeProd(s) + '"><span>' + esc(libProd(s)) + '</span>' + segments(PRODUCTION[s.production] || 0) + '</span>'
       + '<span class="so-statut ' + classeSortie(s) + '"><span>' + esc(libSortie(s)) + '</span>' + segments(SORTIE[s.sortie] || 0) + '</span>'

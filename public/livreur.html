@@ -138,6 +138,9 @@
   <!-- Bandeau « prochaine tournée » : consultation seulement -->
   <div id="demain-bandeau" style="display:none;margin:10px 16px 0;background:var(--turquoise-soft);color:var(--turquoise-dark);border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:600"></div>
 
+  <!-- Tournée modifiée par l'ADV pendant la journée (rechargement automatique) -->
+  <div id="maj-bandeau" role="status" aria-live="polite" onclick="this.style.display='none'" style="display:none;margin:10px 16px 0;background:var(--warn-soft);color:#8A5A12;border-radius:10px;padding:10px 12px;font-size:13px;font-weight:700;cursor:pointer"></div>
+
   <!-- STOPS LIST -->
   <div class="stops-list" id="stops-list">
     <div style="text-align:center;padding:40px 20px;color:var(--ink-mute);">

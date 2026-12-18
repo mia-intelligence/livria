@@ -220,11 +220,25 @@ module.exports = async function handler(req, res) {
         updates.type_produit = type_produit;
       }
       if (groupe_livraison !== undefined) updates.groupe_livraison = groupe_livraison;
-      // Livraison SAV (sans ARC, facture Prodevis, hors suivi d'affaires)
-      if (sav !== undefined) updates.sav = !!sav;
       if (reference_client !== undefined) updates.reference_client = reference_client;
-      // Rattachement à une commande ARC (null pour détacher)
-      if (arc_reference !== undefined)    updates.arc_reference    = arc_reference;
+      // Livraison SAV (facture Prodevis, hors suivi d'affaires) et rattachement
+      // à une commande (null pour détacher). Le lien d'une livraison ordinaire
+      // est dans arc_reference ; celui d'un SAV dans sav_arc_reference, pour que
+      // le suivi d'affaires ne le prenne pas pour la livraison de la commande.
+      // Cocher ou décocher « SAV » déplace le lien d'une colonne à l'autre.
+      if (sav !== undefined || arc_reference !== undefined) {
+        const { data: avant } = await db.from('stops').select('*').eq('id', id).single();
+        if (!avant) return res.status(404).json({ error: 'Stop introuvable' });
+        const savFinal = sav !== undefined ? !!sav : !!avant.sav;
+        const lien = arc_reference !== undefined
+          ? (String(arc_reference || '').trim() || null)
+          : (avant.arc_reference || avant.sav_arc_reference || null);
+        if (sav !== undefined) updates.sav = savFinal;
+        const arcFinal = savFinal ? null : lien;
+        const origineFinale = savFinal ? lien : null;
+        if (arcFinal !== (avant.arc_reference || null)) updates.arc_reference = arcFinal;
+        if (origineFinale !== (avant.sav_arc_reference || null)) updates.sav_arc_reference = origineFinale;
+      }
     }
 
     if (!Object.keys(updates).length) {
@@ -248,6 +262,9 @@ module.exports = async function handler(req, res) {
       ({ data, error } = await enregistrer(updates));
     }
 
+    if (error && String(error.message).includes('sav_arc_reference')) {
+      return res.status(500).json({ error: 'Passer en SAV une livraison rattachée à une affaire demande une mise à jour de la base (20261218_sav_affaire.sql).' });
+    }
     if (error) return res.status(500).json({ error: error.message });
     if (!data) return res.status(404).json({ error: 'Stop introuvable' });
 

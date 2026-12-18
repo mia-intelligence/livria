@@ -33,6 +33,7 @@ async function init() {
   setTodayDate();
   document.getElementById('lv-tab-demain').textContent = libelleDemain();
   await loadStops();
+  demarrerRafraichissement();
 }
 
 async function checkAuth() {
@@ -105,6 +106,83 @@ async function loadStops() {
     document.getElementById('stops-list').innerHTML =
       '<div style="text-align:center;padding:40px;color:var(--danger)">Erreur de chargement. Actualisez la page.</div>';
   }
+}
+
+// ── Rechargement automatique ──────────────────────────────────
+// Une livraison ajoutée, modifiée ou retirée par l'ADV dans la journée arrive
+// sans que le livreur recharge la page : toutes les minutes, et dès qu'il
+// revient sur l'application. Rien ne bouge pendant qu'une fiche est ouverte
+// (saisie des colis, photos en cours) : le rechargement attend sa fermeture.
+const RAFRAICHIR_MS = 60000;
+let rafraichissementEnCours = false;
+
+function ecranOccupe() {
+  return ['stop-sheet', 'photo-sheet'].some(id => document.getElementById(id).classList.contains('open'));
+}
+
+async function lireStops(url) {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (res.status === 401) { window.location.href = '/'; return null; }
+  if (!res.ok) return null;
+  const liste = await res.json();
+  return Array.isArray(liste) ? liste : null;
+}
+
+async function rafraichir() {
+  if (rafraichissementEnCours || document.hidden || ecranOccupe()) return;
+  rafraichissementEnCours = true;
+  try {
+    setTodayDate();
+    document.getElementById('lv-tab-demain').textContent = libelleDemain();
+
+    const nouveaux = await lireStops('/api/stops');
+    // Une fiche ouverte pendant la lecture : on ne touche à rien, prochain passage.
+    if (nouveaux && !ecranOccupe() && JSON.stringify(nouveaux) !== JSON.stringify(stops)) {
+      const connus  = new Set(stops.map(s => s.id));
+      const ajoutes = nouveaux.filter(s => !connus.has(s.id)).length;
+      // Mêmes stops aux mêmes endroits : seuls les statuts ou les textes ont changé
+      const avant = Object.fromEntries(stops.map(s => [s.id, s]));
+      const memeListe = ajoutes === 0 && nouveaux.length === stops.length
+        && nouveaux.every(s => s.latitude === avant[s.id].latitude && s.longitude === avant[s.id].longitude);
+      stops = nouveaux;
+      updateSummary();
+      if (livreurTab === 'liste') renderStopsList();
+      if (memeListe) stops.forEach(updateMapMarker); else renderMap(stops);
+      if (!memeListe) {
+        // L'itinéraire affiché ne correspond plus : il sera recalculé à la demande
+        if (livreurTab !== 'route') routeLoaded = false;
+        annoncerMaj(ajoutes
+          ? (ajoutes > 1 ? `${ajoutes} nouvelles livraisons ajoutées à votre tournée` : 'Une nouvelle livraison ajoutée à votre tournée')
+          : 'Votre tournée a été modifiée');
+      }
+    }
+
+    if (stopsDemain !== null) {
+      const demain = await lireStops(`/api/stops?date=${fmtIso(prochaineTournee())}`);
+      if (demain && !ecranOccupe() && JSON.stringify(demain) !== JSON.stringify(stopsDemain)) {
+        stopsDemain = demain;
+        if (livreurTab === 'demain') renderStopsList();
+      }
+    }
+  } catch {
+    // Pas de réseau : la liste affichée reste en place, on réessaiera.
+  } finally {
+    rafraichissementEnCours = false;
+  }
+}
+
+// Bandeau affiché jusqu'à ce que le livreur le touche.
+function annoncerMaj(message) {
+  const b = document.getElementById('maj-bandeau');
+  if (!b) return;
+  b.textContent = `🔔 ${message} · toucher pour fermer`;
+  b.style.display = 'block';
+}
+
+function demarrerRafraichissement() {
+  setInterval(rafraichir, RAFRAICHIR_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) rafraichir(); });
+  window.addEventListener('online', rafraichir);
 }
 
 // ── Onglets Liste / Itinéraire ────────────────────────────────
@@ -329,6 +407,11 @@ function renderStopsList() {
       extras.push(`<button onclick="event.stopPropagation();openPhotoGallery('${s.id}')" style="display:inline-flex;align-items:center;gap:5px;background:var(--canvas);border:1px solid var(--line);border-radius:8px;padding:3px 10px;font:600 11.5px 'Inter',sans-serif;color:var(--ink-soft);cursor:pointer;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="4" stroke="currentColor" stroke-width="2"/></svg>${label}</button>`);
     }
 
+    // Consigne de l'ADV (« poignée à ajouter », « 3 châssis à récupérer »)
+    if (s.commentaire_adv) {
+      extras.push(`<div style="width:100%;margin-top:2px;font-size:12px;font-weight:600;color:#8A5A12;background:var(--warn-soft);border-radius:8px;padding:5px 10px;">📝 ADV : ${esc(s.commentaire_adv)}</div>`);
+    }
+
     if (s.commentaire_magasin) {
       extras.push(`<div style="width:100%;margin-top:2px;font-size:11.5px;color:var(--ink-soft);background:var(--canvas);border-radius:8px;padding:4px 10px;">💬 ${esc(s.commentaire_magasin)}</div>`);
     }
@@ -356,6 +439,7 @@ function renderStopsList() {
         <div class="stop-meta">
           ${s.numero_affaire ? `N° ${esc(s.numero_affaire)}` : ''}
           ${s.reference_client ? ` · Réf. <b>${esc(s.reference_client)}</b>` : ''}
+          ${s.sav && s.affaire_origine ? ` · SAV de l'affaire <b>${esc(s.affaire_origine.numero_document || s.affaire_origine.reference_complete)}</b>${s.affaire_origine.reference ? ' ' + esc(s.affaire_origine.reference) : ''}` : ''}
           ${s.telephone ? ` · <a href="tel:${esc(s.telephone)}" onclick="event.stopPropagation()">${esc(s.telephone)}</a>` : ''}
         </div>
         ${livraisonLine}
@@ -420,6 +504,7 @@ function openSheet(id) {
   document.getElementById('sheet-affaire').textContent = [
     stop.numero_affaire  ? `Affaire N° ${stop.numero_affaire}` : null,
     stop.reference_client ? `Réf. ${stop.reference_client}`    : null,
+    stop.sav && stop.affaire_origine ? `SAV de l'affaire ${stop.affaire_origine.numero_document || stop.affaire_origine.reference_complete}${stop.affaire_origine.reference ? ' ' + stop.affaire_origine.reference : ''}` : null,
   ].filter(Boolean).join(' · ');
   document.getElementById('sheet-lieu').innerHTML =
     `${lieuBadge(stop)}${stop.vehicule ? ` <span style="font-size:12.5px;color:var(--ink-soft)">${VEHICULE_LABEL[stop.vehicule] || esc(stop.vehicule)}</span>` : ''}`;
@@ -495,6 +580,8 @@ function closeSheet() {
   document.getElementById('stop-sheet').classList.remove('open');
   activeStopId = null;
   pendingDepotPhotos = [];
+  // Le rechargement automatique a attendu la fermeture de la fiche
+  setTimeout(rafraichir, 500);
 }
 
 // Photos du magasin seulement (type colissage ou ancien enregistrement sans type)
@@ -635,12 +722,16 @@ function renderMagasinInfo(stop) {
     items.push(`<button onclick="openPhotoGallery('${stop.id}')" style="display:inline-flex;align-items:center;gap:5px;background:var(--canvas);border:1px solid var(--line);border-radius:8px;padding:4px 12px;font:600 12.5px 'Inter',sans-serif;color:var(--ink-soft);cursor:pointer;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="4" stroke="currentColor" stroke-width="2"/></svg>${label}</button>`);
   }
 
-  if (!items.length && !stop.commentaire_magasin) {
+  if (!items.length && !stop.commentaire_magasin && !stop.commentaire_adv) {
     container.innerHTML = '';
     return;
   }
 
   let html = '';
+  // Consigne de l'ADV : en premier, c'est ce que le livreur doit faire sur place
+  if (stop.commentaire_adv) {
+    html += `<div style="background:var(--warn-soft);border-radius:10px;padding:10px 14px;font-size:13.5px;color:#8A5A12;border-left:3px solid #E0A030;margin-bottom:10px"><div style="font-size:11px;font-weight:700;letter-spacing:.04em;margin-bottom:3px">CONSIGNE ADV</div><div style="font-weight:600;white-space:pre-wrap">${esc(stop.commentaire_adv)}</div></div>`;
+  }
   if (items.length) {
     html += `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:${stop.commentaire_magasin ? '10px' : '0'}">${items.join('')}</div>`;
   }
